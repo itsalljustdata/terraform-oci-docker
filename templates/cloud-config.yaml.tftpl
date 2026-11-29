@@ -142,8 +142,8 @@ write_files:
     defer: true
     content: |
       #!/bin/bash
-%{for playbook in ansible.playbooks ~}
       cd "`dirname $0`"
+%{for playbook in ansible.playbooks ~}
       ansible-playbook "/home/${vm_user}/${ansible_repo_name}/${playbook.name}" -e @"./${playbook.name}.json" | tee "./${playbook.name}.log"
 %{ endfor ~}
 %{ endif ~}
@@ -181,9 +181,7 @@ write_files:
 runcmd:
   - systemctl daemon-reload
   - chown -R ${vm_user}:${vm_user} /home/${vm_user}
-  - if [ -f "/home/${vm_user}/${ansible_repo_name}/requirements.yml" ]; then \
-      runuser -u ${vm_user} -- ansible-galaxy install -r "/home/${vm_user}/${ansible_repo_name}/requirements.yml" \
-    fi
+  - if [ -f "/home/${vm_user}/${ansible_repo_name}/requirements.yml" ]; then runuser -u ${vm_user} -- ansible-galaxy install -r "/home/${vm_user}/${ansible_repo_name}/requirements.yml"; fi
   - /home/${vm_user}/cloud-init-playbooks/cloud-init-playbooks.sh
 %{ if length(runcmd_files) == 0 ~}
   # No runcmd files specified
