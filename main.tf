@@ -143,64 +143,35 @@ locals {
         permissions = "0644"
         defer       = false
       }
-    # "configure-ssh.sh" = {
-    #   content = templatefile("${path.module}/templates/configure-ssh.sh.tftpl", {
-    #     ssh_public_port = local.ssh.public_port
-    #     vm_user         = local.vm.user
-    #     ssh_public_keys = local.ssh_public_keys_content
+    # "pangolin-setup.sh" = {
+    #   content = templatefile("${path.module}/templates/pangolin-setup.sh.tftpl", {
+    #     enabled     = local.pangolin.enabled
+    #     site_id     = local.pangolin.site_id
+    #     site_secret = local.pangolin.site_secret
+    #     endpoint    = local.pangolin.endpoint
     #   })
     #   defer       = false
-    #   runcmd_order = 10
+    #   runcmd_order = 50
     # }
-    # "configure-firewall.sh" = {
-    #   content = templatefile("${path.module}/templates/configure-firewall.sh.tftpl", {
-    #     ssh_public_port = local.ssh.public_port
-    #     firewall_command = local.ssh.firewall_command
+    # "cloudflare-warp-setup.sh" = {
+    #   content = templatefile("${path.module}/templates/cloudflare-warp-setup.sh.tftpl", {
+    #     enabled      = local.warp.enabled
+    #     tunnel_token = local.warp.tunnel_token
     #   })
     #   defer       = false
-    #   runcmd_order = 20
+    #   runcmd_order = 70
     # }
-    # "netbird-setup.sh" = {
-    #   content = templatefile("${path.module}/templates/netbird-setup.sh.tftpl", {
-    #     enabled     = local.netbird.enabled
-    #     extra_flags = join(" ", concat(local.netbird.setup_key != "" ? ["--setup-key", local.netbird.setup_key] : [], coalesce(local.netbird.extra_flags, []), local.netbird.management_url != "" ? ["--management-url", local.netbird.management_url] : []))
-    #   })
-    #   defer       = false
-    #   runcmd_order = 40
-    # }
-    "pangolin-setup.sh" = {
-      content = templatefile("${path.module}/templates/pangolin-setup.sh.tftpl", {
-        enabled     = local.pangolin.enabled
-        site_id     = local.pangolin.site_id
-        site_secret = local.pangolin.site_secret
-        endpoint    = local.pangolin.endpoint
+    "cloud-init-playbooks.sh" = {
+      content = templatefile("${path.module}/templates/cloud-init-playbooks.sh.tftpl", {
+        ansible = local.ansible
+        ansible_repo_name = local.ansible_repo_name
+        vm_user = local.vm.user
       })
-      defer       = false
-      runcmd_order = 50
+      permissions  = "0755"
+      path         = "/home/${local.vm.user}/cloud-init-playbooks"
+      owner        = "${local.vm.user}:${local.vm.user}"
+      defer        = true
     }
-    # "configure-cloudflared.sh" = {
-    #   content = templatefile("${path.module}/templates/cloudflared-setup.sh.tftpl", {
-    #     enabled      = local.cloudflared.enabled
-    #     tunnel_token = local.cloudflared.tunnel_token
-    #   })
-    #   runcmd_order = 60
-    #   name         = "cloudflared-setup.sh"
-    # }
-    "cloudflare-warp-setup.sh" = {
-      content = templatefile("${path.module}/templates/cloudflare-warp-setup.sh.tftpl", {
-        enabled      = local.warp.enabled
-        tunnel_token = local.warp.tunnel_token
-      })
-      defer       = false
-      runcmd_order = 70
-    }
-    # "docker-install.sh" = {
-    #   content = templatefile("${path.module}/templates/docker-install.sh.tftpl", {
-    #     enabled = local.docker.enabled
-    #     vm_user = local.vm.user
-    #   })
-    #   runcmd_order = 80
-    # }
   },
     local.ansible.enabled ? local.vm_ssh_config_files : {}
   )

@@ -117,7 +117,7 @@ write_files:
 %{ if length(ansible.playbooks) == 0 ~}
   # No Ansible playbooks specified
 %{ else ~}
-%{for playbook in ansible.playbooks ~}
+%{ for playbook in ansible.playbooks ~}
   - path: /home/${vm_user}/cloud-init-playbooks/${playbook.name}.json
     permissions: '0600'
     owner: ${vm_user}:${vm_user}
@@ -136,16 +136,6 @@ write_files:
 %{ endif ~}
 %{ endfor ~}
 %{ endif ~}
-  - path: /home/${vm_user}/cloud-init-playbooks/cloud-init-playbooks.sh
-    permissions: '0755'
-    owner: ${vm_user}:${vm_user}
-    defer: true
-    content: |
-      #!/bin/bash
-      cd "`dirname $0`"
-%{for playbook in ansible.playbooks ~}
-      ansible-playbook "/home/${vm_user}/${ansible_repo_name}/${playbook.name}" -e @"./${playbook.name}.json" | tee "./${playbook.name}.log"
-%{ endfor ~}
 %{ endif ~}
 %{ if length(cloud_init_files) == 0 ~}
 #   No cloud init files specified
@@ -180,9 +170,8 @@ write_files:
 #
 runcmd:
   - systemctl daemon-reload
-  - chown -R ${vm_user}:${vm_user} /home/${vm_user}
-  - if [ -f "/home/${vm_user}/${ansible_repo_name}/requirements.yml" ]; then runuser -u ${vm_user} -- ansible-galaxy install -r "/home/${vm_user}/${ansible_repo_name}/requirements.yml"; fi
-  - /home/${vm_user}/cloud-init-playbooks/cloud-init-playbooks.sh
+  - chown -R ${vm_user}:${vm_user} "/home/${vm_user}"
+  - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/cloud-init-playbooks.sh"
 %{ if length(runcmd_files) == 0 ~}
   # No runcmd files specified
 %{ else ~}

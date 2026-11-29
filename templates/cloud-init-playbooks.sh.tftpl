@@ -1,0 +1,22 @@
+#!/bin/bash
+set -eu
+set -o pipefail
+
+
+%{if length(ansible.playbooks) == 0 ~}
+  echo "INFO: No Ansible playbooks to run."
+%{ else ~}
+repoDir=`realpath "~/${ansible_repo_name}"`
+paramDir=`realpath "~/cloud-init-playbooks"`
+
+if [ -f "$${repoDir}/requirements.yml" ]; then
+  ansible-galaxy install -r "$${repoDir}/requirements.yml"
+fi
+
+%{for playbook in ansible.playbooks ~}
+ansible-playbook "$${repoDir}/${playbook.name}" \
+  -e @"$${paramDir}/${playbook.name}.json" \
+  2> >(tee -a "$${paramDir}/${playbook.name}.err" >&2) \
+  | tee -a "$${paramDir}/${playbook.name}.log"
+%{ endfor ~}
+%{ endif ~}
