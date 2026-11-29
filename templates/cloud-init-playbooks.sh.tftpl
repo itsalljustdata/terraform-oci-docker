@@ -6,19 +6,24 @@ set -o pipefail
 %{if length(ansible.playbooks) == 0 ~}
   echo "INFO: No Ansible playbooks to run."
 %{ else ~}
-repoDir=`realpath "~/${ansible_repo_name}"`
-paramDir=`realpath "~/cloud-init-playbooks"`
+repoDir="/home/${vm_user}/${ansible_repo_name}"
+paramDir="/home/${vm_user}/cloud-init-playbooks"
 
 if [ -f "$${repoDir}/requirements.yml" ]; then
   ansible-galaxy install -r "$${repoDir}/requirements.yml"
 fi
+
+function run_playbook {
+  local playbook_name="$1"
+  echo "INFO: ${playbook_name} : Started"
+  ansible-playbook "$${repoDir}/${playbook_name}" \
+    -e @"$${paramDir}/${playbook_name}.json" \
+    2> >(tee -a "$${paramDir}/${playbook_name}.err" >&2) \
+    | tee -a "$${paramDir}/${playbook_name}.log"
+  echo "INFO: ${playbook_name} : Finished"
+}
+
 %{for playbook in ansible.playbooks ~}
-#
-echo "INFO: ${playbook.name} : Started"
-ansible-playbook "$${repoDir}/${playbook.name}" \
-  -e @"$${paramDir}/${playbook.name}.json" \
-  2> >(tee -a "$${paramDir}/${playbook.name}.err" >&2) \
-  | tee -a "$${paramDir}/${playbook.name}.log"
-echo "INFO: ${playbook.name} : Finished"
+  run_playbook "${playbook.name}"
 %{ endfor ~}
 %{ endif ~}
