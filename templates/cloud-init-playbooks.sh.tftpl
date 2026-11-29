@@ -8,9 +8,12 @@ set -o pipefail
 %{ else ~}
 repoDir="/home/${vm_user}/${ansible_repo_name}"
 paramDir="/home/${vm_user}/cloud-init-playbooks"
+mainLog="$${paramDir}/main.log"
 
 if [ -f "$${repoDir}/requirements.yml" ]; then
-  ansible-galaxy install -r "$${repoDir}/requirements.yml"
+  echo "INFO: Installing Ansible Galaxy requirements" | tee -a "$${mainLog}"
+  ansible-galaxy install -r "$${repoDir}/requirements.yml" | tee -a "$${mainLog}"
+  echo "INFO: Installing Ansible Galaxy requirements : Finished" | tee -a "$${mainLog}"
 fi
 
 function run_playbook {
@@ -19,11 +22,11 @@ function run_playbook {
   ansible-playbook "$${repoDir}/${playbook_name}" \
     -e @"$${paramDir}/${playbook_name}.json" \
     2> >(tee -a "$${paramDir}/${playbook_name}.err" >&2) \
-    | tee -a "$${paramDir}/${playbook_name}.log"
+    | tee "$${paramDir}/${playbook_name}.log"
   echo "INFO: ${playbook_name} : Finished"
 }
 
 %{for playbook in ansible.playbooks ~}
-  run_playbook "${playbook.name}"
+run_playbook "${playbook.name}" | tee -a "$${mainLog}"
 %{ endfor ~}
 %{ endif ~}
