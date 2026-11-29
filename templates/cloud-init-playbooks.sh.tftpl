@@ -12,11 +12,13 @@ paramDir=`realpath "~/cloud-init-playbooks"`
 if [ -f "$${repoDir}/requirements.yml" ]; then
   ansible-galaxy install -r "$${repoDir}/requirements.yml"
 fi
-
 %{for playbook in ansible.playbooks ~}
+#
+echo "INFO: ${playbook.name} : Started"
 ansible-playbook "$${repoDir}/${playbook.name}" \
   -e @"$${paramDir}/${playbook.name}.json" \
   2> >(tee -a "$${paramDir}/${playbook.name}.err" >&2) \
   | tee -a "$${paramDir}/${playbook.name}.log"
+echo "INFO: ${playbook.name} : Finished"
 %{ endfor ~}
 %{ endif ~}
