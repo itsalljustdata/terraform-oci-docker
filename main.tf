@@ -161,7 +161,7 @@ locals {
     #   defer       = false
     #   runcmd_order = 70
     # }
-    "{{ local.ansible_repo_name }}.sh" = {
+    "${local.ansible_repo_name}.sh" = {
       content = templatefile("${path.module}/templates/cloud-init-playbooks.sh.tftpl", {
         ansible = local.ansible
         ansible_repo_name = local.ansible_repo_name
