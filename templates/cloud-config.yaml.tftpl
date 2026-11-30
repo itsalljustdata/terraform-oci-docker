@@ -74,7 +74,7 @@ users:
     plain_text_passwd: ${jsonencode(vm_password)}
 %{ else ~}
 %{ if vm_password_hash != "" ~}
-    password: ${jsonencode(vm_password_hash)}
+    hashed_passwd: ${jsonencode(vm_password_hash)}
 %{ else ~}
     # [WARNING] : No password or hash provided, account will be locked
 %{ endif ~}
@@ -98,11 +98,9 @@ chpasswd:
   users:
     - name: ${user}
 %{ if vm_password != "" ~}
-      password: ${jsonencode(vm_password)}
-      type: text
+      plain_text_passwd: ${jsonencode(vm_password)}
 %{ else ~}
-      password: ${jsonencode(vm_password_hash)}
-      type: hash
+      hashed_passwd: ${jsonencode(vm_password_hash)}
 %{ endif ~}
 %{ endif ~}
 %{ endfor ~}
