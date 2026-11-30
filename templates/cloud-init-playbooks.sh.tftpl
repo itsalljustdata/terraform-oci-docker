@@ -7,10 +7,10 @@ set -o pipefail
   echo "INFO: No Ansible playbooks to run."
 %{ else ~}
 
-if [ "$$1" == "" ]; then
+if [ "$${1}" == "" ]; then
   restrict=""
 else
-  restrict="$$1"
+  restrict="$${1}"
 fi
 
 repoDir="/home/${vm_user}/${ansible_repo_name}"
@@ -29,13 +29,13 @@ if [ -f "$${repoDir}/requirements.yml" ]; then
 fi
 
 function run_playbook {
-  local playbook_name="$1"
-  local playbook_index="$2"
+  local playbook_name="$${1}"
+  local playbook_index="$${2}"
   local playbookPrefix="$${paramDir}/$${playbook_index}_$${playbook_name}"
   local playbookJSON="$${playbookPrefix}.json"
   local playbookLog="$${playbookPrefix}.log"
   local playbookLogErr="$${playbookPrefix}.err"
-  if [ -z "$$restrict" ] || [[ "$${playbook_name}" == $$restrict* ]]; then
+  if [ -z "$${restrict}" ] || [[ "$${playbook_name}" == $${restrict}* ]]; then
     rm -f "$${playbookLog}" "$${playbookLogErr}"
     echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
     ansible-playbook "$${repoDir}/$${playbook_name}" \
