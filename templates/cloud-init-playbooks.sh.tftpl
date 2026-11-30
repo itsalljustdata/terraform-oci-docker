@@ -30,27 +30,31 @@ fi
 
 function run_playbook {
   local playbook_name="$1"
-  local playbookPrefix="$${paramDir}/$${playbook_name}"
+  local playbook_index="$2"
+  local playbookPrefix="$${paramDir}/$${playbook_index}_$${playbook_name}"
   local playbookJSON="$${playbookPrefix}.json"
   local playbookLog="$${playbookPrefix}.log"
   local playbookLogErr="$${playbookPrefix}.err"
-  rm -f "$${playbookLog}" "$${playbookLogErr}"
-  echo "INFO: $${playbook_name} : Started" | tee "$${playbookLog}"
-  ansible-playbook "$${repoDir}/$${playbook_name}" \
-    -e @"$${playbookJSON}" \
-    2> >(tee -a "$${playbookLogErr}" >&2) \
-    | tee -a "$${playbookLog}"
-  echo "INFO: $${playbook_name} : Finished" | tee -a "$${playbookLog}"
+  if [ -z "$$restrict" ] || [[ "$${playbook_name}" == $$restrict* ]]; then
+    rm -f "$${playbookLog}" "$${playbookLogErr}"
+    echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
+    ansible-playbook "$${repoDir}/$${playbook_name}" \
+      -e @"$${playbookJSON}" \
+      2> >(tee -a "$${playbookLogErr}" >&2) \
+      | tee -a "$${playbookLog}"
+    echo "INFO: $${playbook_index} : $${playbook_name} : Finished" | tee -a "$${playbookLog}"
+  else
+    echo "INFO: $${playbook_index} : $${playbook_name} : Skipped" | tee -a "$${mainLog}"
+  fi
 }
 
-%{for playbook in ansible.playbooks ~}
+%{for i, playbook in ansible.playbooks ~}
+pb_ix=$(printf "%0*d" ${length(tostring(length(ansible.playbooks)))} ${i+1})
+# 
+# $${pb_ix}/${length(ansible.playbooks)} : ${playbook.name}
 #
-if [ -z "$$restrict" ] || [[ "${playbook.name}" == $$restrict* ]]; then
-  run_playbook "${playbook.name}" \
-    2> >(tee -a "$${mainLogErr}" >&2) \
-    | tee -a "$${mainLog}"
-else
-  echo "INFO: Skipping playbook ${playbook.name}" | tee -a "$${mainLog}"
-fi
+run_playbook "${playbook.name}" "$${pb_ix}" \
+  2> >(tee -a "$${mainLogErr}" >&2) \
+  | tee -a "$${mainLog}"
 %{ endfor ~}
 %{ endif ~}
