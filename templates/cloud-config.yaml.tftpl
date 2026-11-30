@@ -65,11 +65,11 @@ disable_root: ${!contains(theUsers, "root")}
 %{ else ~}
 users:
 %{ for user in theUsers ~}
-%{ if user != "root" ~}
   - name: ${user}
     shell: /bin/bash
-    sudo: "ALL=(ALL) NOPASSWD:ALL"
     lock_passwd: ${vm_password == "" && vm_password_hash == ""}
+%{ if user != "root" ~}
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
 %{ if vm_password != "" ~}
     plain_text_passwd: ${jsonencode(vm_password)}
 %{ else ~}
@@ -79,12 +79,12 @@ users:
     # [WARNING] : No password or hash provided, account will be locked
 %{ endif ~}
 %{ endif ~}
+%{ endif ~}
 %{ if length(vm_ssh_authorized_keys) > 0 ~}
     ssh_authorized_keys:
 %{ for key in vm_ssh_authorized_keys ~}
       - ${jsonencode(key)}
 %{ endfor ~}
-%{ endif ~}
 %{ endif ~}
 %{ endfor ~}
 %{ endif ~}
