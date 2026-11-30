@@ -1,19 +1,22 @@
-# Copy this file to terraform.tfvars and replace the example values with your real OCI values.
-# Keep this file out of source control if it contains real secrets or credentials.
+# Copy this file to terraform.tfvars and replace placeholders before applying.
+# Never commit real OCI identifiers, private-key paths, password hashes, tunnel tokens, or setup keys.
 
 packages = ["zsh"]
 
+mount_block_vols_playbook_name = "mount-block-volumes.yml"
+ssh_config_playbook_name      = "ssh-configure.yml"
+
 oci = {
-  tenancy_ocid     = "ocid1.tenancy.oc1..exampletenancy"
-  compartment_ocid = "ocid1.compartment.oc1..examplecompartment"
+  tenancy_ocid     = "ocid1.tenancy.oc1..example"
   region           = "ap-sydney-1"
-  user_ocid        = "ocid1.user.oc1..exampleuser"
-  fingerprint      = "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+  compartment_ocid = ""
+  user_ocid        = "ocid1.user.oc1..example"
+  fingerprint      = "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
   private_key_path = "~/.ssh/id_ed25519"
 }
 
 stack = {
-  prefix            = "proxmox"
+  prefix            = "docker"
   name              = ""
   domain_suffix     = "example.com"
   vcn_dns_prefix    = "vcn"
@@ -21,53 +24,73 @@ stack = {
 }
 
 network = {
-  vcn_cidr_blocks   = ["10.0.0.0/16"]
-  subnet_cidr_block = "10.0.70.0/24"
+  vcn_cidr_blocks   = ["172.16.64.0/21"]
+  subnet_cidr_block = "172.16.70.0/24"
   ipv6_enabled      = true
 }
 
 ssh = {
-  # ssh.public_key_files accepts one or more public-key file paths.
-  # Each file is read locally and its contents are added to OCI metadata and cloud-config.
-  public_key_files  = ["~/.ssh/id_ed25519.pub"]
-  public_port       = 1755
+  public_key_files       = ["~/.ssh/id_ed25519.pub"]
+  public_port            = 1755
   ssh_allowed_ipv4_cidrs = ["203.0.113.10/32"]
   ssh_allowed_ipv6_cidrs = ["2001:db8::/48"]
-  ssh_log_level     = "INFO"
-  ssh_aliases       = ["proxmox-oci", "proxmoxOCI"]
+  ssh_log_level          = "INFO"
+  ssh_aliases            = ["docker-oci"]
+  firewall_command       = "ufw"
+}
+
+ansible = {
+  enabled          = true
+  deploy_key_path  = "~/.ssh/id_ed25519"
+  repository       = "https://github.com/example/ansible-playbooks.git"
+  playbooks = [
+    {
+      name = "ssh-firewall-ufw.yml"
+      vars = [{ key = "extra_ssh_port", value = 1755 }]
+    },
+    {
+      name = "cloudflared.yml"
+      vars = [{ key = "tunnel_token", value = "REPLACE_CLOUDFLARED_TUNNEL_TOKEN" }]
+    },
+    {
+      name = "docker.yml"
+      vars = []
+    },
+    {
+      name = "zsh.yml"
+      vars = []
+    },
+    {
+      name = "netbird.yml"
+      vars = [{ key = "netbird_setup_key", value = "REPLACE_NETBIRD_SETUP_KEY" }]
+    }
+  ]
 }
 
 vm = {
-  user               = "root"
-  # Set exactly one of password or password_hash.
-  password           = "ChangeMeStrongPassword123!"
-  # password_hash = "$6$rounds=4096$..."
+  user               = "badger"
+  password_hash      = "REPLACE_SHA512_PASSWORD_HASH"
   timezone           = "Australia/Perth"
-  image_ocid         = "ocid1.image.oc1.ap-sydney-1...example"
+  image_ocid         = ""
+  create_reserved_ip = false
   shape              = "VM.Standard.A1.Flex"
-  create_reserved_ip = true
   shape_config = {
-    ocpus        = 1
-    memory_in_gbs = 6
+    ocpus         = 2
+    memory_in_gbs = 12
   }
 }
 
 storage = {
   block_vol_mounts = [
     {
-      ocid          = "ocid1.volume.oc1..examplevolume"
-      device        = ""
+      ocid          = "ocid1.volume.oc1..example"
+      device        = "UUID=REPLACE-DISK-UUID"
       path          = "/mnt/data"
       fs_type       = "ext4"
-      mount_options = ["defaults", "nofail"]
-      format        = true
+      mount_options = ["defaults", "nofail", "_netdev", "x-systemd.automount"]
+      format        = false
     }
   ]
-}
-
-
-docker = {
-  enabled = true
 }
 
 netbird = {
@@ -83,9 +106,9 @@ cloudflared = {
 }
 
 warp = {
-  enabled      = false
-  tunnel_token = ""
+  enabled = false
 }
+
 
 pangolin = {
   enabled     = false
@@ -93,3 +116,9 @@ pangolin = {
   site_secret = ""
   endpoint    = "https://app.pangolin.net"
 }
+
+wireguard = {
+  enabled = false
+}
+
+encode_files_in_cloud_init = false
