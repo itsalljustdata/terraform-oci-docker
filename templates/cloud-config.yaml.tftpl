@@ -67,7 +67,9 @@ users:
 %{ for user in theUsers ~}
   - name: ${user}
     shell: /bin/bash
-    lock_passwd: ${vm_password == "" && vm_password_hash == ""}
+%{ if vm_password == "" && vm_password_hash == "" ~}
+    lock_passwd: true
+%{ endif ~}
 %{ if user != "root" ~}
     sudo: "ALL=(ALL) NOPASSWD:ALL"
 %{ endif ~}
