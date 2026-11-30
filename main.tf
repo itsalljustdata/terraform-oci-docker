@@ -194,7 +194,9 @@ locals {
       if trimspace(try(file.content, "")) != ""
     }
     runcmd_files           = local.runcmd_files_sorted
-    theUsers               = [local.vm.user, "root"]
+
+    
+    theUsers               = [local.vm.user] #, "root"]
     vm_user                = local.vm.user
     vm_timezone            = local.vm.timezone
     vm_password            = local.vm.password # Pass this as null (if you want to set with the hashed password instead)
