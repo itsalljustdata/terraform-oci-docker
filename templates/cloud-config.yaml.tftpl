@@ -174,7 +174,7 @@ runcmd:
 #  - [ bash, -c, "systemctl start \"$(systemd-escape --path --suffix=automount '${mount.path}')\"" ] # ${mount.display_name}
 #%{ endfor ~}
   - chown -R ${vm_user}:${vm_user} "/home/${vm_user}"
-  - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/cloud-init-playbooks.sh"
+  - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/{{ ansible_repo_name }}.sh"
 %{ for name in runcmd_files ~}
   - bash /usr/local/sbin/${coalesce(try(cloud_init_files[name].name, null), name)}
 %{ endfor ~}
