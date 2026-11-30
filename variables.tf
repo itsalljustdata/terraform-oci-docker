@@ -479,9 +479,9 @@ locals {
 
   stack_name = local.stack.name != "" ? local.stack.name : "${local.stack.prefix}"
 
-  this_vm_name  = "vm-${local.stack_name}"
-  this_lb_name  = "net-lb-${local.stack_name}"
-  this_vcn_name = "net-vcn-${local.stack_name}"
+  this_vm_name  = local.stack.name != "" ? local.stack.name : "vm-${local.stack.prefix}"
+  this_lb_name  = "net-lb-${local.stack.prefix}"
+  this_vcn_name = "net-vcn-${local.stack.prefix}"
 
   dns = {
     vcn_label     = "${local.stack.vcn_dns_prefix}${local.stack.prefix}"
