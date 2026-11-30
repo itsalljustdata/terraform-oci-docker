@@ -481,7 +481,7 @@ locals {
 
   this_vm_name  = local.stack.name != "" ? local.stack.name : "vm-${local.stack.prefix}"
   this_lb_name  = "net-lb-${local.stack.prefix}"
-  this_vcn_name = "net-vcn-${local.stack.prefix}"
+  this_vcn_name = "net-${local.stack.vcn_dns_prefix == "net" ? "" : "${local.stack.vcn_dns_prefix}-"}${local.stack.prefix}"
 
   dns = {
     vcn_label     = "${local.stack.vcn_dns_prefix}${local.stack.prefix}"
@@ -508,11 +508,11 @@ locals {
     compartment      = "cmp-${local.stack.prefix}"
     vm_instance      = local.this_vm_name
     hostname_label   = local.this_vm_name
-    primary_vnic     = "${local.this_vm_name}-vnic"
+    primary_vnic     = "vnic-${local.this_vm_name}"
     vm_ip            = "${local.this_vm_name}-public-ip"
     internet_gateway = "net-gw-${local.stack_name}"
     nat_gateway      = "net-nat-${local.stack_name}"
-    nat_gateway_ip   = "${local.this_vcn_name}-nat-public-ip"
+    nat_gateway_ip   = "${local.this_vcn_name}-nat-gw-ip"
     nlb              = local.this_lb_name
     nlb_ip           = "${local.this_lb_name}-public-ip"
     listener         = "${local.this_lb_name}-listener-ssh"
