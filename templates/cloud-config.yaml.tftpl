@@ -128,10 +128,10 @@ write_files:
 %{ else ~}
 %{ if encode_files ~}
     encoding: b64
-    content: ${base64encode(jsonencode(playbook.vars))}
+    content: ${base64encode(jsonencode({ for var in playbook.vars : var.key => var.value }))}
 %{ else ~}
     content: |
-      ${jsonencode(playbook.vars)}
+      ${jsonencode({ for var in playbook.vars : var.key => var.value })}
 %{ endif ~}
 %{ endif ~}
 %{ endfor ~}
