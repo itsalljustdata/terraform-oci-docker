@@ -64,20 +64,16 @@ disable_root: ${!contains(theUsers, "root")}
 #   No users specified
 %{ else ~}
 users:
-%{ for user in theUsers ~}
+%{ for user in theUsers if user != "root" ~}
   - name: ${user}
     shell: /bin/bash
-%{ if user == "root" ~}
-    ssh_redirect_user: false
-%{ else ~}
     sudo: "ALL=(ALL) NOPASSWD:ALL"
-%{ endif ~}
     lock_passwd: ${vm_password == "" && vm_password_hash == ""}
 %{ if vm_password != "" ~}
     plain_text_passwd: ${jsonencode(vm_password)}
 %{ else ~}
 %{ if vm_password_hash != "" ~}
-    passwd: ${jsonencode(vm_password_hash)}
+    password: ${jsonencode(vm_password_hash)}
 %{ else ~}
     # [WARNING] : No password or hash provided, account will be locked
 %{ endif ~}
@@ -90,6 +86,22 @@ users:
 %{ endif ~}
 %{ endfor ~}
 %{ endif ~}
+%{ for user in theUsers if user == "root" && (vm_password != "" || vm_password_hash != "") ~}
+#
+# Root password configuration
+#
+chpasswd:
+  expire: false
+  users:
+    - name: ${user}
+%{ if vm_password != "" ~}
+      plain_text_passwd: ${jsonencode(vm_password)}
+      type: text
+%{ else ~}
+      password: ${vm_password != "" ? jsonencode(vm_password) : jsonencode(vm_password_hash)}
+      type: hash
+%{ endif ~}
+%{ endfor ~}
 %{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
 #
 # Ansible configuration
