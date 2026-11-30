@@ -64,7 +64,8 @@ disable_root: ${!contains(theUsers, "root")}
 #   No users specified
 %{ else ~}
 users:
-%{ for user in theUsers if user != "root" ~}
+%{ for user in theUsers ~}
+%{ if user != "root" ~}
   - name: ${user}
     shell: /bin/bash
     sudo: "ALL=(ALL) NOPASSWD:ALL"
@@ -84,9 +85,11 @@ users:
       - ${jsonencode(key)}
 %{ endfor ~}
 %{ endif ~}
+%{ endif ~}
 %{ endfor ~}
 %{ endif ~}
-%{ for user in theUsers if user == "root" && (vm_password != "" || vm_password_hash != "") ~}
+%{ for user in theUsers ~}
+%{ if user == "root" && (vm_password != "" || vm_password_hash != "") ~}
 #
 # Root password configuration
 #
@@ -95,11 +98,12 @@ chpasswd:
   users:
     - name: ${user}
 %{ if vm_password != "" ~}
-      plain_text_passwd: ${jsonencode(vm_password)}
+      password: ${jsonencode(vm_password)}
       type: text
 %{ else ~}
-      password: ${vm_password != "" ? jsonencode(vm_password) : jsonencode(vm_password_hash)}
+      password: ${jsonencode(vm_password_hash)}
       type: hash
+%{ endif ~}
 %{ endif ~}
 %{ endfor ~}
 %{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
