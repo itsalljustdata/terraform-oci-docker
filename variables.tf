@@ -144,6 +144,7 @@ variable "ansible" {
         key   = string
         value = any
       })))
+      run_order = optional(number)
     })))
     deploy_key = optional(string)
   })
@@ -357,24 +358,22 @@ locals {
       local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
   )
 
-
   playbooks = [
-      for pb in local.ansible_playbooks : {
-        name = trimspace(coalesce(pb.name, ""))
-        vars = try(pb.vars, [])
-      }
+    for pb in local.ansible_playbooks : {
+      name      = trimspace(coalesce(pb.name, ""))
+      vars      = try(pb.vars, [])
+      run_order = pb.run_order != null ? pb.run_order : 9999
+    }
   ]
-        
+
+  playbooks2_by_sort_key = {
+    for index, pb in local.playbooks :
+    format("%010d:%s:%06d", pb.run_order, pb.name, index) => pb
+  }
+
   playbooks2 = [
-      for pb in local.playbooks : {
-        name = pb.name
-        vars = [
-        for v in pb.vars : {
-            key   = trimspace(coalesce(v.key, ""))
-            value = v.value
-            }
-          ]
-      }
+    for sort_key in sort(keys(local.playbooks2_by_sort_key)) :
+    local.playbooks2_by_sort_key[sort_key]
   ]
 
   ansible = merge(local.ansible_tmp, {
