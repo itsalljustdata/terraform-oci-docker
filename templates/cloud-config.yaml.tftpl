@@ -170,9 +170,9 @@ write_files:
 #
 runcmd:
   - systemctl daemon-reload
-%{ for mount in block_vols ~}
-  - [ bash, -c, "systemctl start \"$(systemd-escape --path --suffix=automount '${mount.path}')\"" ] # ${mount.display_name}
-%{ endfor ~}
+#%{ for mount in block_vols ~}
+#  - [ bash, -c, "systemctl start \"$(systemd-escape --path --suffix=automount '${mount.path}')\"" ] # ${mount.display_name}
+#%{ endfor ~}
   - chown -R ${vm_user}:${vm_user} "/home/${vm_user}"
   - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/cloud-init-playbooks.sh"
 %{ for name in runcmd_files ~}
