@@ -214,6 +214,8 @@ locals {
     is_dirty   = try(module.git_info.is_dirty, "false")
   }
 
+  ansible_default_run_order = 99999
+
   oci_defaults = {
     tenancy_ocid     = ""
     compartment_ocid = ""
@@ -362,7 +364,7 @@ locals {
     for pb in local.ansible_playbooks : {
       name      = trimspace(coalesce(pb.name, ""))
       vars      = try(pb.vars, [])
-      run_order = pb.run_order != null ? pb.run_order : 9999
+      run_order = try(pb.run_order, null) == null ? local.ansible_default_run_order : pb.run_order
     }
   ]
 
