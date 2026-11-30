@@ -3,6 +3,11 @@ variable "encode_files_in_cloud_init" {
   description = "Enable or disable writing b64 encoded files within cloud-init."
   default     = false
 }
+variable "set_root_password" {
+  type        = bool
+  description = "Enable or disable setting the root password (same as for 'user')within cloud-init."
+  default     = false
+}
 
 variable "oci" {
   type = object({
@@ -52,7 +57,15 @@ variable "ssh" {
     firewall_command       = optional(string)
   })
   description = "Logical grouping for SSH access and key configuration. Public SSH access is controlled by ssh_allowed_ipv4_cidrs."
-
+  default     = {
+    public_key_files       = ["~/.ssh/id_ed25519.pub"]
+    public_port            = 22
+    ssh_allowed_ipv4_cidrs = ["0.0.0.0/0"]
+    ssh_allowed_ipv6_cidrs = ["::/0"]
+    ssh_log_level          = "INFO"
+    ssh_aliases            = []
+    firewall_command       = "ufw"
+  }
   validation {
     condition     = coalesce(var.ssh.public_port, 22) >= 1 && coalesce(var.ssh.public_port, 22) <= 65535 && floor(coalesce(var.ssh.public_port, 22)) == coalesce(var.ssh.public_port, 22)
     error_message = "ssh.public_port must be a valid TCP/UDP port integer between 1 and 65535."
