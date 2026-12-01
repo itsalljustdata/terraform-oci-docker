@@ -204,6 +204,34 @@ variable "wireguard" {
   description = "Optional WireGuard settings for the VM."
 }
 
+variable "cloudflared" {
+  type = object({
+    enabled      = optional(bool)
+    tunnel_token = optional(string)
+  })
+  description = "Optional Cloudflared settings for the VM."
+
+  validation {
+    condition     = !(coalesce(var.cloudflared.enabled, false)) || trimspace(coalesce(var.cloudflared.tunnel_token, "")) != ""
+    error_message = "cloudflared.tunnel_token is required when cloudflared.enabled is true."
+  }
+}
+
+
+variable "netbird" {
+  type = object({
+    enabled         = optional(bool)
+    setup_key       = optional(string)
+    extra_args     = optional(string)
+  })
+  description = "Optional Netbird settings for the VM."
+
+  validation {
+    condition     = !(coalesce(var.netbird.enabled, false)) || trimspace(coalesce(var.netbird.setup_key, "")) != ""
+    error_message = "netbird.setup_key is required when netbird.enabled is true."
+  }
+}
+
 variable "pangolin" {
   type = object({
     enabled = optional(bool)
@@ -304,6 +332,17 @@ locals {
     gerbil_start_port = 51820
   }
 
+  cloudflared_defaults = {
+    enabled      = false
+    tunnel_token = ""
+  }
+
+  netbird_defaults = {
+    enabled   = false
+    setup_key = ""
+    extra_args = "--allow-server-ssh --enable-ssh-sftp --log-level info"
+  }
+
   wireguard_defaults = {
     enabled = false
     # public_key = ""
@@ -396,10 +435,39 @@ locals {
   storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
   warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v != null })
   pangolin    = merge(local.pangolin_defaults, { for k, v in try(var.pangolin, {}) : k => v != null })
+  netbird     = merge(local.netbird_defaults, { for k, v in try(var.netbird, {}) : k => v != null })
+  cloudflared  = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
   wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v != null })
   ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v != null })
   do_read_key = local.ansible_tmp.deploy_key_path != null && trimspace(local.ansible_tmp.deploy_key_path) != ""
 
+
+  ansible_cloudflared = (
+    local.ansible_tmp.enabled &&
+    local.cloudflared.enabled
+    ? {
+      name = "cloudflared.yml"
+      vars = [
+        { key = "tunnel_token", value = local.cloudflared.tunnel_token }
+      ]
+      run_order = local.ansible_default_run_order
+    }
+    : null
+  )
+
+  ansible_netbird = (
+    local.ansible_tmp.enabled &&
+    local.netbird.enabled
+    ? {
+      name = "netbird.yml"
+      vars = [
+        { key = "netbird_setup_key", value = local.netbird.setup_key },
+        { key = "netbird_extra_args", value = local.netbird.extra_args },
+      ]
+      run_order = 30
+    }
+    : null
+  )
 
   ansible_pangolin = (
     local.ansible_tmp.enabled &&
@@ -428,7 +496,9 @@ locals {
   ansible_playbooks = concat(
     local.ansible_block_vol_playbook != null ? [local.ansible_block_vol_playbook] : [],
     local.ansible_ssh != null ? [local.ansible_ssh] : [],
+    local.ansible_cloudflared != null ? [local.ansible_cloudflared] : [],
     local.ansible_pangolin != null ? [local.ansible_pangolin] : [],
+    local.ansible_netbird != null ? [local.ansible_netbird] : [],
     local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
   )
 
