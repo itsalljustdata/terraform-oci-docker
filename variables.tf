@@ -528,20 +528,20 @@ locals {
     : null
   )
 
-  ansible_playbooks_conditional =  compact([
-    local.ansible_block_vol_playbook,
-    local.ansible_ssh,
-    local.ansible_cloudflared,
-    local.ansible_pangolin,
-    local.ansible_netbird
-  ])
+  ansible_playbooks_conditional = concat(
+    local.ansible_block_vol_playbook != null ? [local.ansible_block_vol_playbook] : [],
+    local.ansible_ssh != null ? [local.ansible_ssh] : [],
+    local.ansible_cloudflared != null ? [local.ansible_cloudflared] : [],
+    local.ansible_pangolin != null ? [local.ansible_pangolin] : [],
+    local.ansible_netbird != null ? [local.ansible_netbird] : []
+  )
 
 
-  ansible_playbooks = compact(concat(
-    local.ansible_playbooks_conditional,
-    local.ansible_default_playbooks,
-    local.ansible_tmp.playbooks
-  ))
+  ansible_playbooks = concat(
+    local.ansible_playbooks_conditional != null ? local.ansible_playbooks_conditional : [],
+    local.ansible_default_playbooks != null ? local.ansible_default_playbooks : [],
+    local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
+  )
 
   playbooks = [
     for pb in local.ansible_playbooks : {
