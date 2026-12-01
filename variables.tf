@@ -438,7 +438,8 @@ locals {
   netbird     = merge(local.netbird_defaults, { for k, v in try(var.netbird, {}) : k => v != null })
   cloudflared  = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
   wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v != null })
-  ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v != null })
+  ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v if v != null })
+  ansible_playbooks_config = try(local.ansible_tmp.playbooks, [])
   do_read_key = local.ansible_tmp.deploy_key_path != null && trimspace(local.ansible_tmp.deploy_key_path) != ""
 
 
@@ -456,8 +457,8 @@ locals {
   )
 
   ansible_netbird = (
-    local.ansible_tmp.enabled &&
-    local.netbird.enabled
+    local.ansible_tmp.enabled == "true" &&
+    local.netbird.enabled == "true"
     ? {
       name = "netbird.yml"
       vars = [
@@ -470,8 +471,8 @@ locals {
   )
 
   ansible_pangolin = (
-    local.ansible_tmp.enabled &&
-    local.pangolin.enabled
+    local.ansible_tmp.enabled == "true" &&
+    local.pangolin.enabled == "true"
     ? {
       name = "pangolin.yml"
       vars = [
@@ -556,16 +557,16 @@ locals {
   versions_all = flatten([
     for operating_system in sort(distinct([
       for image in local.images_all : image.operating_system
-      ])) : [
+    ])) : [
       for operating_system_version in reverse(sort(distinct([
         for image in local.images_all : image.operating_system_version
         if image.operating_system == operating_system
-        ]))) : {
+      ]))) : {
         operating_system         = operating_system
         operating_system_version = operating_system_version
       }
-    ]
-  ])
+    ]]
+  )
 
   ubuntu_images_all = [
     for image in local.images_all : image
