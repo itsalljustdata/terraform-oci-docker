@@ -165,9 +165,11 @@ variable "ansible" {
 
   validation {
     condition = (
-      (trimspace(coalesce(var.ansible.repository, "")) != "") ==
+      (try(trimspace(var.ansible.repository), "") != "") ==
       (length(coalesce(var.ansible.playbooks, [])) > 0) &&
-      (length(coalesce(var.ansible.playbooks, [])) == 0 || alltrue([for pb in coalesce(var.ansible.playbooks, []) : trimspace(pb.name) != ""]))
+      (length(coalesce(var.ansible.playbooks, [])) == 0 || alltrue([
+        for pb in coalesce(var.ansible.playbooks, []) : trimspace(pb.name) != ""
+      ]))
     )
     error_message = "When ansible.repository is set, ansible.playbooks must contain at least one entry; when repository is unset, playbooks must be empty or null."
   }
@@ -433,7 +435,7 @@ locals {
   network     = merge(local.network_defaults, { for k, v in try(var.network, {}) : k => v if v != null })
   ssh         = merge(local.ssh_defaults, { for k, v in try(var.ssh, {}) : k => v if v != null })
   storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
-  warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v != null })
+  warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v if v != null })
   pangolin    = merge(local.pangolin_defaults, { for k, v in try(var.pangolin, {}) : k => v != null })
   netbird     = merge(local.netbird_defaults, { for k, v in try(var.netbird, {}) : k => v != null })
   cloudflared  = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
