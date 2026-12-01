@@ -436,6 +436,7 @@ locals {
   ssh         = merge(local.ssh_defaults, { for k, v in try(var.ssh, {}) : k => v if v != null })
   storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
   warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v if v != null })
+  cloudflared = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
   pangolin    = merge(local.pangolin_defaults, { for k, v in try(var.pangolin, {}) : k => v if v != null })
   netbird     = merge(local.netbird_defaults, { for k, v in try(var.netbird, {}) : k => v if v != null })
   wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v if v != null })
