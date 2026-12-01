@@ -227,7 +227,7 @@ locals {
     { "TestConnect.ps1" = {
       content         = templatefile("${path.module}/templates/TestConnect.ps1.tftpl", {
         vm_name = local.this_vm_name
-        public_ip = compact ([local.public_IPv6,local.public_IPv4])
+        publicIP = compact ([local.public_IPv6,local.public_IPv4])
         ssh_port = local.ssh.public_port
       })
       filename        = "${path.module}/output/${local.this_vm_name}/TestConnect.ps1"
