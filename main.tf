@@ -632,13 +632,6 @@ resource "oci_logging_log_group" "subnet_access" {
   compartment_id = local.compartment_id
   display_name   = "${local.resource_names.subnet}-flow-logs"
   description    = "Flow logs for ${local.resource_names.subnet}"
-
-  freeform_tags = {
-    "git.commit"     = local.git.commit
-    "git.remote_url" = local.git.remote_url
-    "git.source"     = local.git.source
-    "git.is_dirty"   = local.git.is_dirty
-  }
 }
 
 resource "oci_logging_log" "subnet_access" {
@@ -658,11 +651,4 @@ resource "oci_logging_log" "subnet_access" {
   }
 
   retention_duration = 30
-
-  freeform_tags = {
-    "git.commit"     = local.git.commit
-    "git.remote_url" = local.git.remote_url
-    "git.source"     = local.git.source
-    "git.is_dirty"   = local.git.is_dirty
-  }
 }
