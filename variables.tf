@@ -318,21 +318,6 @@ locals {
     block_vol_mounts = []
   }
 
-  pangolin_defaults = {
-    enabled = false
-
-    dashboard_url = "https://app.pangolin.net"
-    base_domain   = local.stack_defaults.domain_suffix
-    site_id       = ""
-    site_secret   = ""
-    admin_email   = "${local.vm.user}@${local.stack_defaults.domain_suffix}"
-
-    log_level         = "INFO"
-    cert_resolver     = "letsencrypt"
-    cors_origin       = "https://app.pangolin.net"
-    cors_credentials  = true
-    gerbil_start_port = 51820
-  }
 
   cloudflared_defaults = {
     enabled      = false
@@ -437,7 +422,26 @@ locals {
   storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
   warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v if v != null })
   cloudflared = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
-  pangolin    = merge(local.pangolin_defaults, { for k, v in try(var.pangolin, {}) : k => v if v != null })
+
+
+  pangolin_default_url = "https://app.pangolin.net"
+  pangolin    = merge({
+                        enabled = false
+
+                        dashboard_url = local.pangolin_default_url
+                        base_domain   = local.stack.domain_suffix
+                        site_id       = "***UNDEFINED***"
+                        site_secret   = "***UNDEFINED***"
+                        admin_email   = "${local.vm.user}@${local.stack.domain_suffix}"
+
+                        log_level         = "INFO"
+                        cert_resolver     = "letsencrypt"
+                        cors_origin       = local.pangolin_default_url
+                        cors_credentials  = true
+                        gerbil_start_port = 51820
+                      },
+                      { for k, v in try(var.pangolin, {}) : k => v if v != null }
+                      )
   netbird     = merge(local.netbird_defaults, { for k, v in try(var.netbird, {}) : k => v if v != null })
   wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v if v != null })
   ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v if v != null })
@@ -487,8 +491,8 @@ locals {
   )
 
   ansible_netbird = (
-    local.ansible_tmp.enabled == "true" &&
-    local.netbird.enabled == "true"
+    local.ansible_tmp.enabled &&
+    local.netbird.enabled
     ? {
       name = "netbird.yml"
       vars = [
@@ -501,8 +505,8 @@ locals {
   )
 
   ansible_pangolin = (
-    local.ansible_tmp.enabled == "true" &&
-    local.pangolin.enabled == "true"
+    local.ansible_tmp.enabled &&
+    local.pangolin.enabled
     ? {
       name = "pangolin.yml"
       vars = [
@@ -524,15 +528,20 @@ locals {
     : null
   )
 
-  ansible_playbooks = concat(
-    local.ansible_block_vol_playbook != null ? [local.ansible_block_vol_playbook] : [],
-    local.ansible_ssh != null ? [local.ansible_ssh] : [],
-    local.ansible_cloudflared != null ? [local.ansible_cloudflared] : [],
-    local.ansible_pangolin != null ? [local.ansible_pangolin] : [],
-    local.ansible_netbird != null ? [local.ansible_netbird] : [],
-    local.ansible_default_playbooks != null ? local.ansible_default_playbooks : [],
-    local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
-  )
+  ansible_playbooks_conditional =  compact([
+    local.ansible_block_vol_playbook,
+    local.ansible_ssh,
+    local.ansible_cloudflared,
+    local.ansible_pangolin,
+    local.ansible_netbird
+  ])
+
+
+  ansible_playbooks = compact(concat(
+    local.ansible_playbooks_conditional,
+    local.ansible_default_playbooks,
+    local.ansible_tmp.playbooks
+  ))
 
   playbooks = [
     for pb in local.ansible_playbooks : {
