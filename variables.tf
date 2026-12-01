@@ -438,7 +438,7 @@ locals {
                         cert_resolver     = "letsencrypt"
                         cors_origin       = local.pangolin_default_url
                         cors_credentials  = true
-                        gerbil_start_port = 51820
+                        gerbil_start_port = 51821
                       },
                       { for k, v in try(var.pangolin, {}) : k => v if v != null }
                       )
