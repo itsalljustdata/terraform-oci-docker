@@ -105,3 +105,26 @@ output "ansible" {
   value       = local.ansible
   description = "Ansible configuration settings."
 }
+
+output "ansible_playbooks" {
+  value       = local.ansible_playbooks
+  description = "Ansible playbook configurations."
+}
+
+output "ansible_pangolin" {
+  value       = local.ansible_pangolin
+  description = "Ansible pangolin configurations."
+}
+
+output "pangolin" {
+  value       = local.pangolin
+  description = "Pangolin configurations."
+}
+output "pangolin_defaults" {
+  value       = local.pangolin_defaults
+  description = "Pangolin default configurations."
+}
+output "pangolin_var" {
+  value       = var.pangolin
+  description = "Pangolin configurations."
+}
