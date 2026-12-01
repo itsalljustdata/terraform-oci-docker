@@ -8,6 +8,11 @@ variable "set_root_password" {
   description = "Enable or disable setting the root password (same as for 'user')within cloud-init."
   default     = false
 }
+variable "allow_ping" {
+  type        = bool
+  description = "Enable or disable allowing ICMP ping to the VM (same CIDRs as SSH access)."
+  default     = true
+}
 
 variable "oci" {
   type = object({

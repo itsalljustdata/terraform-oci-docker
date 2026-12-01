@@ -392,7 +392,7 @@ resource "oci_core_default_security_list" "security_list" {
   }
 
   dynamic "ingress_security_rules" {
-    for_each = local.network.ipv6_enabled ? [1] : []
+    for_each = var.allow_ping && local.network.ipv6_enabled ? [1] : []
     content {
       description = "Allow ICMPv6"
       protocol    = "58"
@@ -412,6 +412,30 @@ resource "oci_core_default_security_list" "security_list" {
       code = 4
     }
   }
+
+  
+  dynamic "ingress_security_rules" {
+    for_each = var.allow_ping ? local.ssh.ssh_allowed_ipv4_cidrs : []
+    content {
+      description = "Allow IPv4 ICMP ping"
+      protocol    = "1"
+      source      = ingress_security_rules.value
+      source_type = "CIDR_BLOCK"
+      stateless   = false
+    }
+  }
+
+  dynamic "ingress_security_rules" {
+    for_each = var.allow_ping && local.network.ipv6_enabled ? local.ssh.ssh_allowed_ipv6_cidrs : []
+    content {
+      description = "Allow IPv6 ICMP ping"
+      protocol    = "58"
+      source      = ingress_security_rules.value
+      source_type = "CIDR_BLOCK"
+      stateless   = false
+    }
+  }
+
 }
 
 resource "oci_core_subnet" "public_subnet" {
