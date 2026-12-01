@@ -149,7 +149,7 @@ variable "storage" {
 variable "ansible" {
   type = object({
     enabled         = optional(bool)
-    deploy_key_path = optional(string)
+    # deploy_key_path = optional(string)
     repository      = optional(string)
     playbooks = optional(list(object({
       name = string
@@ -159,7 +159,7 @@ variable "ansible" {
       })))
       run_order = optional(number)
     })))
-    deploy_key = optional(string)
+    # deploy_key = optional(string)
   })
   description = "Optional Ansible settings for the VM."
 
@@ -354,10 +354,10 @@ locals {
   }
   ansible_defaults = {
     enabled         = false
-    deploy_key_path = null
-    repository      = null
-    playbooks       = null
-    deploy_key      = null
+    # deploy_key_path = null
+    repository      = "https://github.com/itsalljustdata/ansible-playbooks.git"
+    playbooks       = []
+    # deploy_key      = null
   }
 
   packages_wg = local.wireguard.enabled ? ["wireguard-tools", "iptables"] : []
@@ -440,7 +440,35 @@ locals {
   wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v != null })
   ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v if v != null })
   ansible_playbooks_config = try(local.ansible_tmp.playbooks, [])
-  do_read_key = local.ansible_tmp.deploy_key_path != null && trimspace(local.ansible_tmp.deploy_key_path) != ""
+  # do_read_key = local.ansible_tmp.deploy_key_path != null && trimspace(local.ansible_tmp.deploy_key_path) != ""
+
+  ansible_default_playbooks = [
+    {
+      name      = "docker.yml"
+      vars      = []
+      run_order = 10
+    },
+    {
+      name = "docker-locations.yml"
+      vars = [
+        { key = "mount_point", value = local.block_mounts[0].path },
+        { key = "vm_username", value = local.vm.user }
+      ]
+      run_order = 15
+    },
+    {
+      name = "ssh-firewall-ufw.yml"
+      vars = local.ssh.public_port == 22 ? [] : [
+          { key = "extra_ssh_port", value = local.ssh.public_port }
+        ]
+      run_order = 40
+    },
+    {
+      name      = "zsh.yml"
+      vars      = []
+      run_order = 20
+    }
+  ]
 
 
   ansible_cloudflared = (
@@ -500,6 +528,7 @@ locals {
     local.ansible_cloudflared != null ? [local.ansible_cloudflared] : [],
     local.ansible_pangolin != null ? [local.ansible_pangolin] : [],
     local.ansible_netbird != null ? [local.ansible_netbird] : [],
+    local.ansible_default_playbooks != null ? local.ansible_default_playbooks : [],
     local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
   )
 
@@ -524,7 +553,7 @@ locals {
   ansible = merge(local.ansible_tmp, {
     repository = local.ansible_tmp.repository != null ? trimspace(local.ansible_tmp.repository) : null
     playbooks  = local.playbooks2
-    deploy_key = local.do_read_key ? trimspace(file(pathexpand(local.ansible_tmp.deploy_key_path))) : null
+    # deploy_key = local.do_read_key ? trimspace(file(pathexpand(local.ansible_tmp.deploy_key_path))) : null
   })
 
   ansible_repo_hostname = (
@@ -597,11 +626,11 @@ locals {
     ], 0, 1)
   ])
 
-  oracle_images = [
-    for image in local.images_all : image
-    if image.operating_system == "Oracle Linux" &&
-    image.operating_system_version == "10"
-  ]
+  # oracle_images = [
+  #   for image in local.images_all : image
+  #   if image.operating_system == "Oracle Linux" &&
+  #   image.operating_system_version == "10"
+  # ]
 
   image_default = [
     for image in local.ubuntu_images_minimal_by_version : image

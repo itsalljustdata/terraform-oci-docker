@@ -56,19 +56,19 @@ locals {
     ansible          = local.ansible
   })
 
-  ansible_deploy_key = (
-    local.ansible.enabled &&
-    local.ansible.deploy_key_path != null &&
-    trimspace(local.ansible.deploy_key_path) != ""
-    ? trimspace(file(pathexpand(local.ansible.deploy_key_path)))
-    : ""
-  )
+  # ansible_deploy_key = (
+  #   local.ansible.enabled &&
+  #   local.ansible.deploy_key_path != null &&
+  #   trimspace(local.ansible.deploy_key_path) != ""
+  #   ? trimspace(file(pathexpand(local.ansible.deploy_key_path)))
+  #   : ""
+  # )
 
-  ansible_deploy_key_filename = (
-    local.ansible.deploy_key_path != null && trimspace(local.ansible.deploy_key_path) != ""
-    ? split("/", trimspace(local.ansible.deploy_key_path))[length(split("/", trimspace(local.ansible.deploy_key_path))) - 1]
-    : ""
-  )
+  # ansible_deploy_key_filename = (
+  #   local.ansible.deploy_key_path != null && trimspace(local.ansible.deploy_key_path) != ""
+  #   ? split("/", trimspace(local.ansible.deploy_key_path))[length(split("/", trimspace(local.ansible.deploy_key_path))) - 1]
+  #   : ""
+  # )
 
   vm_ssh_config_destinations = merge(
     {
@@ -80,23 +80,23 @@ locals {
     } : {}
   )
 
-  vm_ssh_config_files = local.ansible_repo_hostname_safe == "" ? {} : {
-    "${local.ansible_repo_hostname_safe}.config.ansible" = {
-      content = templatefile("${path.module}/templates/ansible.config.tftpl", {
-        ansibleHostName = local.ansible_repo_hostname_safe
-      })
-      path        = "/home/${local.vm.user}/.ssh/config.d"
-      owner       = "${local.vm.user}:${local.vm.user}"
-      permissions = "0600"
-      defer       = true
-    }
-    "ansible_deploy_key" = {
-      content     = jsonencode(local.ansible_deploy_key)
-      path        = "/home/${local.vm.user}/.ssh"
-      owner       = "${local.vm.user}:${local.vm.user}"
-      permissions = "0600"
-      defer       = true
-  } }
+  # vm_ssh_config_files = local.ansible_repo_hostname_safe == "" ? {} : {
+  #   "${local.ansible_repo_hostname_safe}.config.ansible" = {
+  #     content = templatefile("${path.module}/templates/ansible.config.tftpl", {
+  #       ansibleHostName = local.ansible_repo_hostname_safe
+  #     })
+  #     path        = "/home/${local.vm.user}/.ssh/config.d"
+  #     owner       = "${local.vm.user}:${local.vm.user}"
+  #     permissions = "0600"
+  #     defer       = true
+  #   }
+  #   "ansible_deploy_key" = {
+  #     content     = jsonencode(local.ansible_deploy_key)
+  #     path        = "/home/${local.vm.user}/.ssh"
+  #     owner       = "${local.vm.user}:${local.vm.user}"
+  #     permissions = "0600"
+  #     defer       = true
+  # } }
 
 
 
@@ -146,16 +146,6 @@ locals {
         permissions = "0644"
         defer       = false
       }
-      # "pangolin-setup.sh" = {
-      #   content = templatefile("${path.module}/templates/pangolin-setup.sh.tftpl", {
-      #     enabled     = local.pangolin.enabled
-      #     site_id     = local.pangolin.site_id
-      #     site_secret = local.pangolin.site_secret
-      #     endpoint    = local.pangolin.endpoint
-      #   })
-      #   defer       = false
-      #   runcmd_order = 50
-      # }
       # "cloudflare-warp-setup.sh" = {
       #   content = templatefile("${path.module}/templates/cloudflare-warp-setup.sh.tftpl", {
       #     enabled      = local.warp.enabled
@@ -176,7 +166,7 @@ locals {
         defer       = true
       }
     },
-    local.ansible.enabled ? local.vm_ssh_config_files : {}
+    # local.ansible.enabled ? local.vm_ssh_config_files : {}
   )
 
   runcmd_files = sort([
