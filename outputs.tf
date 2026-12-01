@@ -47,8 +47,8 @@ output "ssh" {
 
 output "vm" {
   value = merge(
-      { for key, value in local.vm : key => value if !contains(local.sensitive_output_keys, lower(key)) },
-      { for key, value in local.vm : key => value != "" ? "**REDACTED**" : "" if contains(local.sensitive_output_keys, lower(key)) }
+    { for key, value in local.vm : key => value if !contains(local.sensitive_output_keys, lower(key)) },
+    { for key, value in local.vm : key => value != "" ? "**REDACTED**" : "" if contains(local.sensitive_output_keys, lower(key)) }
   )
   description = "VM settings with password credentials redacted."
 }
@@ -88,7 +88,7 @@ output "vm_ssh_config_destinations" {
 
 output "latest_version_ubuntu" {
   value       = local.latest_version_ubuntu
-  description = "Latest available Ubuntu version."  
+  description = "Latest available Ubuntu version."
 }
 
 output "image" {

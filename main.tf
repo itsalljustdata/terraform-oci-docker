@@ -57,12 +57,12 @@ locals {
   })
 
   ansible_deploy_key = (
-                        local.ansible.enabled &&
-                        local.ansible.deploy_key_path != null &&
-                        trimspace(local.ansible.deploy_key_path) != ""
-                        ? trimspace(file(pathexpand(local.ansible.deploy_key_path)))
-                        : ""
-                        )
+    local.ansible.enabled &&
+    local.ansible.deploy_key_path != null &&
+    trimspace(local.ansible.deploy_key_path) != ""
+    ? trimspace(file(pathexpand(local.ansible.deploy_key_path)))
+    : ""
+  )
 
   ansible_deploy_key_filename = (
     local.ansible.deploy_key_path != null && trimspace(local.ansible.deploy_key_path) != ""
@@ -80,99 +80,102 @@ locals {
     } : {}
   )
 
-  vm_ssh_config_files = local.ansible_repo_hostname_safe == "" ? {} :{
-      "${local.ansible_repo_hostname_safe}.config.ansible" = {
-        content = templatefile("${path.module}/templates/ansible.config.tftpl", {
-          ansibleHostName = local.ansible_repo_hostname_safe
-        })
-        path        = "/home/${local.vm.user}/.ssh/config.d"
-        owner       = "${local.vm.user}:${local.vm.user}"
-        permissions = "0600"
-        defer       = true
-      }
-      "ansible_deploy_key" = {
-        content     = jsonencode(local.ansible_deploy_key)
-        path        = "/home/${local.vm.user}/.ssh"
-        owner       = "${local.vm.user}:${local.vm.user}"
-        permissions = "0600"
-        defer       = true
-      }}
+  vm_ssh_config_files = local.ansible_repo_hostname_safe == "" ? {} : {
+    "${local.ansible_repo_hostname_safe}.config.ansible" = {
+      content = templatefile("${path.module}/templates/ansible.config.tftpl", {
+        ansibleHostName = local.ansible_repo_hostname_safe
+      })
+      path        = "/home/${local.vm.user}/.ssh/config.d"
+      owner       = "${local.vm.user}:${local.vm.user}"
+      permissions = "0600"
+      defer       = true
+    }
+    "ansible_deploy_key" = {
+      content     = jsonencode(local.ansible_deploy_key)
+      path        = "/home/${local.vm.user}/.ssh"
+      owner       = "${local.vm.user}:${local.vm.user}"
+      permissions = "0600"
+      defer       = true
+  } }
+
+
+
 
   cloud_init_files = merge(
     {
-    # "99-wireguard-forward.conf" = {
-    #   content = templatefile("${path.module}/templates/99-wireguard-forward.conf.tftpl", {
-    #     enabled = local.wireguard.enabled
-    #   })
-    #   path        = "/etc/sysctl.d"
-    #   permissions = "0644"
-    # }
-    # "wg0.conf" = {
-    #   content = templatefile("${path.module}/templates/wg0.conf.tftpl", {
-    #     enabled = local.wireguard.enabled
-    #     #public_key = local.wireguard_public_key
-    #   })
-    #   path        = local.wireguard_dir
-    #   permissions = "0600"
-    # }
-    # "wg_generate_keys.sh" = {
-    #   content = templatefile("${path.module}/templates/wg_generate_keys.sh.tftpl", {
-    #     enabled  = local.wireguard.enabled
-    #     base_dir = local.wireguard_dir
-    #   })
-    #   permissions  = "0755"
-    #   runcmd_order = 90
-    # }
-    # "override.conf" = {
-    #   content = templatefile("${path.module}/templates/wg_override.conf.tftpl", {
-    #     enabled  = local.wireguard.enabled
-    #     base_dir = local.wireguard_dir
-    #   })
-    #   path        = "/etc/systemd/system/wg-quick@wg0.service.d"
-    #   permissions = "0600"
-    # }
-    "config" = {
+      # "99-wireguard-forward.conf" = {
+      #   content = templatefile("${path.module}/templates/99-wireguard-forward.conf.tftpl", {
+      #     enabled = local.wireguard.enabled
+      #   })
+      #   path        = "/etc/sysctl.d"
+      #   permissions = "0644"
+      # }
+      # "wg0.conf" = {
+      #   content = templatefile("${path.module}/templates/wg0.conf.tftpl", {
+      #     enabled = local.wireguard.enabled
+      #     #public_key = local.wireguard_public_key
+      #   })
+      #   path        = local.wireguard_dir
+      #   permissions = "0600"
+      # }
+      # "wg_generate_keys.sh" = {
+      #   content = templatefile("${path.module}/templates/wg_generate_keys.sh.tftpl", {
+      #     enabled  = local.wireguard.enabled
+      #     base_dir = local.wireguard_dir
+      #   })
+      #   permissions  = "0755"
+      #   runcmd_order = 90
+      # }
+      # "override.conf" = {
+      #   content = templatefile("${path.module}/templates/wg_override.conf.tftpl", {
+      #     enabled  = local.wireguard.enabled
+      #     base_dir = local.wireguard_dir
+      #   })
+      #   path        = "/etc/systemd/system/wg-quick@wg0.service.d"
+      #   permissions = "0600"
+      # }
+      "config" = {
         content     = "Include './config.d/*'"
         path        = "/etc/skel/.ssh"
         permissions = "0644"
         defer       = false
       }
-    ".config.dummy" = {
+      ".config.dummy" = {
         content     = "# Dummy file"
         path        = "/etc/skel/.ssh/config.d"
         permissions = "0644"
         defer       = false
       }
-    # "pangolin-setup.sh" = {
-    #   content = templatefile("${path.module}/templates/pangolin-setup.sh.tftpl", {
-    #     enabled     = local.pangolin.enabled
-    #     site_id     = local.pangolin.site_id
-    #     site_secret = local.pangolin.site_secret
-    #     endpoint    = local.pangolin.endpoint
-    #   })
-    #   defer       = false
-    #   runcmd_order = 50
-    # }
-    # "cloudflare-warp-setup.sh" = {
-    #   content = templatefile("${path.module}/templates/cloudflare-warp-setup.sh.tftpl", {
-    #     enabled      = local.warp.enabled
-    #     tunnel_token = local.warp.tunnel_token
-    #   })
-    #   defer       = false
-    #   runcmd_order = 70
-    # }
-    "${local.ansible_repo_name}.sh" = {
-      content = templatefile("${path.module}/templates/cloud-init-playbooks.sh.tftpl", {
-        ansible = local.ansible
-        ansible_repo_name = local.ansible_repo_name
-        vm_user = local.vm.user
-      })
-      permissions  = "0755"
-      path         = "/home/${local.vm.user}/cloud-init-playbooks"
-      owner        = "${local.vm.user}:${local.vm.user}"
-      defer        = true
-    }
-  },
+      # "pangolin-setup.sh" = {
+      #   content = templatefile("${path.module}/templates/pangolin-setup.sh.tftpl", {
+      #     enabled     = local.pangolin.enabled
+      #     site_id     = local.pangolin.site_id
+      #     site_secret = local.pangolin.site_secret
+      #     endpoint    = local.pangolin.endpoint
+      #   })
+      #   defer       = false
+      #   runcmd_order = 50
+      # }
+      # "cloudflare-warp-setup.sh" = {
+      #   content = templatefile("${path.module}/templates/cloudflare-warp-setup.sh.tftpl", {
+      #     enabled      = local.warp.enabled
+      #     tunnel_token = local.warp.tunnel_token
+      #   })
+      #   defer       = false
+      #   runcmd_order = 70
+      # }
+      "${local.ansible_repo_name}.sh" = {
+        content = templatefile("${path.module}/templates/cloud-init-playbooks.sh.tftpl", {
+          ansible           = local.ansible
+          ansible_repo_name = local.ansible_repo_name
+          vm_user           = local.vm.user
+        })
+        permissions = "0755"
+        path        = "/home/${local.vm.user}/cloud-init-playbooks"
+        owner       = "${local.vm.user}:${local.vm.user}"
+        defer       = true
+      }
+    },
     local.ansible.enabled ? local.vm_ssh_config_files : {}
   )
 
@@ -195,7 +198,7 @@ locals {
       for name, file in local.cloud_init_files : name => file
       if trimspace(try(file.content, "")) != ""
     }
-    runcmd_files           = local.runcmd_files_sorted
+    runcmd_files = local.runcmd_files_sorted
 
 
     theUsers               = local.theUsers

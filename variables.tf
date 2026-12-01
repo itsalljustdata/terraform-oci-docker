@@ -57,7 +57,7 @@ variable "ssh" {
     firewall_command       = optional(string)
   })
   description = "Logical grouping for SSH access and key configuration. Public SSH access is controlled by ssh_allowed_ipv4_cidrs."
-  default     = {
+  default = {
     public_key_files       = ["~/.ssh/id_ed25519.pub"]
     public_port            = 22
     ssh_allowed_ipv4_cidrs = ["0.0.0.0/0"]
@@ -123,7 +123,7 @@ variable "vm" {
 }
 
 variable "mount_block_vols_playbook_name" {
-  type = string
+  type        = string
   description = "The Ansible playbook to mount block volumes."
 }
 
@@ -148,10 +148,10 @@ variable "storage" {
 
 variable "ansible" {
   type = object({
-    enabled           = optional(bool)
+    enabled         = optional(bool)
     deploy_key_path = optional(string)
-    repository        = optional(string)
-    playbooks    = optional(list(object({
+    repository      = optional(string)
+    playbooks = optional(list(object({
       name = string
       vars = optional(list(object({
         key   = string
@@ -206,10 +206,32 @@ variable "wireguard" {
 
 variable "pangolin" {
   type = object({
-    enabled     = optional(bool)
-    site_id     = optional(string)
-    site_secret = optional(string)
-    endpoint    = optional(string)
+    enabled = optional(bool)
+
+    dashboard_url = optional(string)
+    base_domain   = optional(string)
+    site_id       = optional(string)
+    site_secret   = optional(string)
+    admin_email   = optional(string)
+
+    log_level         = optional(string)
+    cert_resolver     = optional(string)
+    cors_origin       = optional(string)
+    cors_credentials  = optional(bool)
+    gerbil_start_port = optional(number)
+    # pangolin_dashboard_url: "{{ pangolin_dashboard_url | default('') }}"
+    # pangolin_base_domain: "{{ pangolin_base_domain | default('') }}"
+    # pangolin_secret: "{{ pangolin_secret | default('') }}"
+    # pangolin_admin_email: "{{ pangolin_admin_email | default('') }}"
+    # theMP: "{{ mount_point | default('') }}"
+    # this_host: "{{ ansible_facts['hostname'] | default('localhost') }}"
+    # pangolin_deploy_user: "{{ pangolin_deploy_user | default(ansible_facts['env']['USER'] | default('root')) }}"
+    # pangolin_log_level: "{{ pangolin_log_level | default('INFO') }}"
+    # pangolin_cert_resolver: "{{ pangolin_cert_resolver | default('letsencrypt') }}"
+    # pangolin_cors_origin: "{{ pangolin_cors_origin | default(pangolin_dashboard_url) }}"
+    # pangolin_cors_credentials: "{{ pangolin_cors_credentials | default(true) }}"
+    # pangolin_gerbil_start_port: "{{ pangolin_gerbil_start_port | default(51820) }}"
+
   })
   description = "Optional Pangolin settings for the VM."
 
@@ -267,10 +289,19 @@ locals {
   }
 
   pangolin_defaults = {
-    enabled     = false
-    site_id     = ""
-    site_secret = ""
-    endpoint    = "https://app.pangolin.net"
+    enabled = false
+
+    dashboard_url = "https://app.pangolin.net"
+    base_domain   = local.stack_defaults.domain_suffix
+    site_id       = ""
+    site_secret   = ""
+    admin_email   = "${local.vm.user}@${local.stack_defaults.domain_suffix}"
+
+    log_level         = "INFO"
+    cert_resolver     = "letsencrypt"
+    cors_origin       = "https://app.pangolin.net"
+    cors_credentials  = true
+    gerbil_start_port = 51820
   }
 
   wireguard_defaults = {
@@ -283,10 +314,10 @@ locals {
     tunnel_token = ""
   }
   ansible_defaults = {
-    enabled          = false
+    enabled         = false
     deploy_key_path = null
-    repository       = null
-    playbooks   = null
+    repository      = null
+    playbooks       = null
     deploy_key      = null
   }
 
@@ -323,38 +354,38 @@ locals {
 
 
   mount_block_vols_playbook_name = var.mount_block_vols_playbook_name != "" ? trimspace(var.mount_block_vols_playbook_name) : ""
-  ssh_config_playbook_name = var.ssh_config_playbook_name != "" ? trimspace(var.ssh_config_playbook_name) : ""
+  ssh_config_playbook_name       = var.ssh_config_playbook_name != "" ? trimspace(var.ssh_config_playbook_name) : ""
   ansible_block_vol_playbook = (
     local.ansible_tmp.repository != null && length(local.storage.block_vol_mounts) > 0 && local.mount_block_vols_playbook_name != ""
     ? {
-        name = local.mount_block_vols_playbook_name
-        vars = [{
-          key   = "mountpoints"
-          value = [for mount in local.storage.block_vol_mounts : mount.path]
-        }]
-        run_order = 0
-      }
+      name = local.mount_block_vols_playbook_name
+      vars = [{
+        key   = "mountpoints"
+        value = [for mount in local.storage.block_vol_mounts : mount.path]
+      }]
+      run_order = 0
+    }
     : null
   )
 
   ansible_ssh = (
     local.ansible_tmp.repository != null && local.ssh_config_playbook_name != "" ? {
-        name = local.ssh_config_playbook_name
-        vars = [
-          {
-            key   = "ssh_port"
-            value = local.ssh.public_port
-          },
-          {
-            key   = "ssh_user"
-            value = local.vm.user
-          },
-          {
-            key   = "ssh_authorized_keys"
-            value = local.ssh_public_keys_content
-          }
-        ]
-      }
+      name = local.ssh_config_playbook_name
+      vars = [
+        {
+          key   = "ssh_port"
+          value = local.ssh.public_port
+        },
+        {
+          key   = "ssh_user"
+          value = local.vm.user
+        },
+        {
+          key   = "ssh_authorized_keys"
+          value = local.ssh_public_keys_content
+        }
+      ]
+    }
     : null
   )
 
@@ -363,15 +394,42 @@ locals {
   network     = merge(local.network_defaults, { for k, v in try(var.network, {}) : k => v if v != null })
   ssh         = merge(local.ssh_defaults, { for k, v in try(var.ssh, {}) : k => v if v != null })
   storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
-  warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v if v != null })
-  wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v if v != null })
-  ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v if v != null })
+  warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v != null })
+  pangolin    = merge(local.pangolin_defaults, { for k, v in try(var.pangolin, {}) : k => v != null })
+  wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v != null })
+  ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v != null })
   do_read_key = local.ansible_tmp.deploy_key_path != null && trimspace(local.ansible_tmp.deploy_key_path) != ""
 
-  ansible_playbooks =  concat(
-      local.ansible_block_vol_playbook != null ? [local.ansible_block_vol_playbook] : [],
-      local.ansible_ssh != null ? [local.ansible_ssh] : [],
-      local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
+
+  ansible_pangolin = (
+    local.ansible_tmp.enabled &&
+    local.pangolin.enabled
+    ? {
+      name = "pangolin.yml"
+      vars = [
+        { key = "pangolin_site_id", value = local.pangolin.site_id },
+        { key = "pangolin_site_secret", value = local.pangolin.site_secret },
+        { key = "pangolin_dashboard_url", value = local.pangolin.dashboard_url },
+        { key = "pangolin_base_domain", value = local.pangolin.base_domain },
+        { key = "pangolin_admin_email", value = local.pangolin.admin_email },
+        { key = "pangolin_log_level", value = local.pangolin.log_level },
+        { key = "pangolin_cert_resolver", value = local.pangolin.cert_resolver },
+        { key = "pangolin_cors_origin", value = local.pangolin.cors_origin },
+        { key = "pangolin_cors_credentials", value = local.pangolin.cors_credentials },
+        { key = "pangolin_gerbil_start_port", value = local.pangolin.gerbil_start_port },
+        { key = "pangolin_deploy_user", value = local.vm.user },
+        { key = "theMP", value = try(local.block_mounts[0].path, "") }
+      ]
+      run_order = local.ansible_default_run_order
+    }
+    : null
+  )
+
+  ansible_playbooks = concat(
+    local.ansible_block_vol_playbook != null ? [local.ansible_block_vol_playbook] : [],
+    local.ansible_ssh != null ? [local.ansible_ssh] : [],
+    local.ansible_pangolin != null ? [local.ansible_pangolin] : [],
+    local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
   )
 
   playbooks = [
@@ -394,16 +452,16 @@ locals {
 
   ansible = merge(local.ansible_tmp, {
     repository = local.ansible_tmp.repository != null ? trimspace(local.ansible_tmp.repository) : null
-    playbooks = local.playbooks2
+    playbooks  = local.playbooks2
     deploy_key = local.do_read_key ? trimspace(file(pathexpand(local.ansible_tmp.deploy_key_path))) : null
   })
-  
+
   ansible_repo_hostname = (
-        local.ansible.repository != null &&
-        startswith(local.ansible.repository, "git@")
-        ? try(regex("^git@([^:]+):", local.ansible.repository)[0], null)
-        : null
-      )
+    local.ansible.repository != null &&
+    startswith(local.ansible.repository, "git@")
+    ? try(regex("^git@([^:]+):", local.ansible.repository)[0], null)
+    : null
+  )
 
   ansible_repo_name = local.ansible.repository != null ? trimsuffix(
     split("/", local.ansible.repository)[length(split("/", local.ansible.repository)) - 1],
@@ -419,11 +477,11 @@ locals {
   ]
 
   images_all = [
-      for source_image in data.oci_core_images.all.images : {
-        for key in local.imageKeys : key => source_image[key]
-        if can(source_image[key])
-      }
-    ]
+    for source_image in data.oci_core_images.all.images : {
+      for key in local.imageKeys : key => source_image[key]
+      if can(source_image[key])
+    }
+  ]
 
   versions_all = flatten([
     for operating_system in sort(distinct([
@@ -485,8 +543,6 @@ locals {
       ""
     )
   })
-
-  pangolin = merge(local.pangolin_defaults, { for k, v in try(var.pangolin, {}) : k => v if v != null })
 
   packages = sort(distinct(concat(local.packages_defaults, local.packages_wg, try(var.packages, []))))
 
