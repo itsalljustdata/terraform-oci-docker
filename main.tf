@@ -224,6 +224,16 @@ locals {
         file_permission = "0644"
       }
     },
+    { "TestConnect.ps1" = {
+      content         = templatefile("${path.module}/templates/TestConnect.ps1.tftpl", {
+        vm_name = local.this_vm_name
+        public_ip = compact ([local.public_IPv6,local.public_IPv4])
+        ssh_port = local.ssh.public_port
+      })
+      filename        = "${path.module}/output/${local.this_vm_name}/TestConnect.ps1"
+      file_permission = "0644"
+      }
+    },
     {
       for destination_name, destination_filename in local.vm_ssh_config_destinations :
       "ssh-config-${destination_name}" => {
