@@ -357,6 +357,7 @@ locals {
     "htop",
     "iotop",
     "jq",
+    "lsof",
     "nano",
     "python3-pip",
     "ufw",
