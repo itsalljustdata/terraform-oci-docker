@@ -165,7 +165,9 @@ write_files:
 # Run commands
 #
 runcmd:
+  - rm -f "/etc/skel/.ssh/config.d/.config.dummy" # delete the dummy file if it exists
   - systemctl daemon-reload
+  - runuser -u ${vm_user} -- /bin/bash -c "mkdir -p /home/${vm_user}/.ssh/config.d"
   - find "/home/${vm_user}" -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
   - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
 %{ for name in runcmd_files ~}

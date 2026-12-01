@@ -498,6 +498,8 @@ locals {
       vars = [
         { key = "netbird_setup_key", value = local.netbird.setup_key },
         { key = "netbird_extra_args", value = local.netbird.extra_args },
+        { key = "netbird_profile_name", value = local.this_vm_name },
+        { key = "netbird_owner", value = local.vm.user }
       ]
       run_order = 30
     }
@@ -538,9 +540,9 @@ locals {
 
 
   ansible_playbooks = concat(
-    local.ansible_playbooks_conditional != null ? local.ansible_playbooks_conditional : [],
-    local.ansible_default_playbooks != null ? local.ansible_default_playbooks : [],
-    local.ansible_tmp.playbooks != null ? local.ansible_tmp.playbooks : []
+    try(local.ansible_playbooks_conditional, []),
+    try(local.ansible_default_playbooks, []),
+    try(local.ansible_tmp.playbooks, [])
   )
 
   playbooks = [
