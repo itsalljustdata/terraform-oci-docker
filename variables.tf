@@ -434,7 +434,7 @@ locals {
                         site_secret   = "***UNDEFINED***"
                         admin_email   = "${local.vm.user}@${local.stack.domain_suffix}"
 
-                        log_level         = "INFO"
+                        log_level         = "info"
                         cert_resolver     = "letsencrypt"
                         cors_origin       = local.pangolin_default_url
                         cors_credentials  = true
