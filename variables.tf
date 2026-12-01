@@ -13,6 +13,11 @@ variable "allow_ping" {
   description = "Enable or disable allowing ICMP ping to the VM (same CIDRs as SSH access)."
   default     = true
 }
+variable "log_subnet_access" {
+  type        = bool
+  description = "Enable or disable logging of subnet access attempts."
+  default     = true
+}
 
 variable "oci" {
   type = object({
@@ -365,6 +370,7 @@ locals {
     "lsof",
     "nano",
     "python3-pip",
+    "tcpdump",
     "ufw",
     "wget"
   ]

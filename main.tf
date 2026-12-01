@@ -626,3 +626,43 @@ locals {
 
   ansible_repo_hostname_safe = try(trimspace(local.ansible_repo_hostname), "")
 }
+
+resource "oci_logging_log_group" "subnet_access" {
+  count          = var.log_subnet_access ? 1 : 0
+  compartment_id = local.compartment_id
+  display_name   = "${local.resource_names.subnet}-flow-logs"
+  description    = "Flow logs for ${local.resource_names.subnet}"
+
+  freeform_tags = {
+    "git.commit"     = local.git.commit
+    "git.remote_url" = local.git.remote_url
+    "git.source"     = local.git.source
+    "git.is_dirty"   = local.git.is_dirty
+  }
+}
+
+resource "oci_logging_log" "subnet_access" {
+  count        = var.log_subnet_access ? 1 : 0
+  log_group_id = oci_logging_log_group.subnet_access[0].id
+  log_type     = "SERVICE"
+  display_name = "${local.resource_names.subnet}-flow-log"
+  is_enabled   = true
+
+  configuration {
+    source {
+      category    = "all"
+      resource    = oci_core_subnet.public_subnet.id
+      service     = "flowlogs"
+      source_type = "OCISERVICE"
+    }
+  }
+
+  retention_duration = 30
+
+  freeform_tags = {
+    "git.commit"     = local.git.commit
+    "git.remote_url" = local.git.remote_url
+    "git.source"     = local.git.source
+    "git.is_dirty"   = local.git.is_dirty
+  }
+}
