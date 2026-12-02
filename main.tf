@@ -43,20 +43,27 @@ resource "oci_identity_compartment" "stack_compartment" {
   enable_delete  = false
 }
 
+resource "terraform_data" "timestamp" {
+  input            = timestamp()
+  triggers_replace = timestamp()
+}
+
 locals {
   vm_ssh_config_rendered = templatefile("${path.module}/templates/config_ssh.tftpl", {
-    ssh_aliases      = local.ssh_aliases
-    ssh_aliases_ipv6 = local.ssh_aliases_ipv6
-    ssh_user         = local.vm.user
-    ssh_log_level    = local.ssh.ssh_log_level
-    public_IPv4      = local.public_IPv4
-    public_IPv6      = local.public_IPv6
-    ssh_port         = local.ssh.public_port
-    git              = local.git
-    ansible          = local.ansible
-    ssh_localforwards_ipv4    = local.ssh_localforwards_ipv4
-    ssh_localforwards_ipv6    = local.ssh_localforwards_ipv6
-    ssh_localforwards_other   = local.ssh_localforwards_other
+    gen_timestamp           = terraform_data.timestamp.input
+    ssh_aliases             = local.ssh_aliases
+    ssh_aliases_ipv6        = local.ssh_aliases_ipv6
+    ssh_user                = local.vm.user
+    ssh_log_level           = local.ssh.ssh_log_level
+    public_IPv4             = local.public_IPv4
+    public_IPv6             = local.public_IPv6
+    ssh_port                = local.ssh.public_port
+    git                     = local.git
+    ansible                 = local.ansible
+    StrictHostKeyChecking   = lower(coalesce(local.ssh.StrictHostKeyChecking, "yes"))
+    ssh_localforwards_ipv4  = local.ssh_localforwards_ipv4
+    ssh_localforwards_ipv6  = local.ssh_localforwards_ipv6
+    ssh_localforwards_other = local.ssh_localforwards_other
   })
 
   # ansible_deploy_key = (
@@ -228,9 +235,9 @@ locals {
       }
     },
     { "TestConnect.ps1" = {
-      content         = templatefile("${path.module}/templates/TestConnect.ps1.tftpl", {
-        vm_name = local.this_vm_name
-        publicIP = compact ([local.public_IPv6,local.public_IPv4])
+      content = templatefile("${path.module}/templates/TestConnect.ps1.tftpl", {
+        vm_name  = local.this_vm_name
+        publicIP = compact([local.public_IPv6, local.public_IPv4])
         ssh_port = local.ssh.public_port
       })
       filename        = "${path.module}/output/${local.this_vm_name}/TestConnect.ps1"
@@ -416,7 +423,7 @@ resource "oci_core_default_security_list" "security_list" {
     }
   }
 
-  
+
   dynamic "ingress_security_rules" {
     for_each = var.allow_ping ? local.ssh.ssh_allowed_ipv4_cidrs : []
     content {

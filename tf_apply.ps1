@@ -25,6 +25,7 @@ Examples:
   .\tf_apply.ps1
   .\tf_apply.ps1 apply
   .\tf_apply.ps1 destroy
+  .\tf_apply.ps1 output
   .\tf_apply.ps1 -Help
 '@ | Write-Host
     exit 0
@@ -40,9 +41,8 @@ Set-Location $PSScriptRoot
 
 $terraformArgsDefault = @('-auto-approve', '-compact-warnings', '-no-color', '-input=false')
 $terraformArgumentsDestroy = @('-destroy') + $terraformArgsDefault
-$terraformArgumentsOutput = @('-target=local_file.vm_output_files') + $terraformArgsDefault
+$terraformArgumentsOutput = @('-refresh=false','-target=local_file.vm_output_files') + $terraformArgsDefault
 $terraformArguments = @('-replace=oci_core_instance.compute_instance') + $terraformArgsDefault
-
 $extraLogName=''
 
 switch ($Action) {

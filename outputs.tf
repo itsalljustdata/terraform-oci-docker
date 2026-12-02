@@ -110,3 +110,27 @@ output "ansible_playbooks_conditional" {
   value       = local.ansible_playbooks_conditional
   description = "Conditional Ansible playbook configurations."
 }
+
+
+# output "localhosts" {
+#   value = {
+#     "v4_base" = local.lh_v4_base
+#     "v4"      = local.lh_v4
+#     "v6"      = local.lh_v6
+#     "both"    = local.lh_both
+#   }
+#   description = "Localhost IP addresses for different network configurations."
+# }
+
+output "ssh_localforwards" {
+  value       = {
+          "tmp" = local.ssh_localforwards_tmp,
+          "specified" = local.ssh_localforwards_specified,
+          "localforwards" = local.ssh_localforwards,
+          "ipv4" = local.ssh_localforwards_ipv4,
+          "ipv6" = local.ssh_localforwards_ipv6,
+          "other" = local.ssh_localforwards_other
+        }
+  description = "All SSH local forwards."
+}
+

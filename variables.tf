@@ -80,6 +80,7 @@ variable "ssh" {
     ssh_log_level          = optional(string)
     ssh_aliases            = optional(list(string))
     firewall_command       = optional(string)
+    StrictHostKeyChecking  = optional(string)
   })
   description = "Logical grouping for SSH access and key configuration. Public SSH access is controlled by ssh_allowed_ipv4_cidrs."
   default = {
@@ -90,6 +91,7 @@ variable "ssh" {
     ssh_log_level          = "INFO"
     ssh_aliases            = []
     firewall_command       = "ufw"
+    StrictHostKeyChecking  = "accept-new"
   }
   validation {
     condition     = coalesce(var.ssh.public_port, 22) >= 1 && coalesce(var.ssh.public_port, 22) <= 65535 && floor(coalesce(var.ssh.public_port, 22)) == coalesce(var.ssh.public_port, 22)
@@ -337,6 +339,7 @@ locals {
     ssh_log_level          = "INFO"
     ssh_aliases            = []
     firewall_command       = "ufw"
+    StrictHostKeyChecking  = "accept-new"
   }
 
   storage_defaults = {
@@ -394,26 +397,69 @@ locals {
   ssh_localforwards_tmp = [
     for forward in try(var.ssh_localforwards, []) : merge(forward, {
       local_port = forward.local_port != null ? forward.local_port : forward.remote_port
+      remote_host = (
+        forward.remote_host != null &&
+        strcontains(forward.remote_host, "::") &&
+        !startswith(forward.remote_host, "[")
+        ? "[${forward.remote_host}]"
+        : forward.remote_host
+      )
     })
   ]
 
+  lh_v4_base = ["127.0.0.1", "localhost"]
+  lh_v4   = concat(local.lh_v4_base, [local.public_IPv4])
+  lh_v6   = concat(["[::1]", "[localhost]"], local.lh_v4_base, [local.public_IPv6])
+  lh_both = concat(local.lh_v4, local.lh_v6)
+
+
+  # {
+  #   "both": [
+  #     "127.0.0.1",
+  #     "localhost",
+  #     "152.67.97.218",
+  #     "[::1]",
+  #     "[localhost]",
+  #     "127.0.0.1",
+  #     "localhost",
+  #     "2603:c022:400a:8600:0:b1f7:de8a:8e29"
+  #   ],
+  #   "v4": [
+  #     "127.0.0.1",
+  #     "localhost",
+  #     "152.67.97.218"
+  #   ],
+  #   "v4_base": [
+  #     "127.0.0.1",
+  #     "localhost"
+  #   ],
+  #   "v6": [
+  #     "[::1]",
+  #     "[localhost]",
+  #     "127.0.0.1",
+  #     "localhost",
+  #     "2603:c022:400a:8600:0:b1f7:de8a:8e29"
+  #   ]
+  # },
+
   ssh_localforwards_specified = [
     for forward in local.ssh_localforwards_tmp : forward
-    if forward.remote_host != null && forward.remote_host != "127.0.0.1" && forward.remote_host != "::1"
+    if forward.remote_host != null && !contains(local.lh_both, forward.remote_host)
   ]
 
   ssh_localforwards_localhost_ipv4 = [
     for forward in local.ssh_localforwards_tmp : merge(forward, {
-      remote_host = "127.0.0.1"
+      remote_host = local.lh_v4[0]
     })
-    if forward.remote_host == null || forward.remote_host == "127.0.0.1"
+    if forward.remote_host == null || contains(local.lh_v4, forward.remote_host)
   ]
 
   ssh_localforwards_localhost_ipv6 = local.network.ipv6_enabled ? [
     for forward in local.ssh_localforwards_tmp : merge(forward, {
-      remote_host = "::1"
+      remote_host = local.lh_v6[0]
     })
-    if forward.remote_host == null || forward.remote_host == "::1"
+    if forward.remote_host == null
+    || contains(local.lh_v6, forward.remote_host)
   ] : []
 
   ssh_localforwards = concat(
@@ -422,9 +468,10 @@ locals {
     local.ssh_localforwards_localhost_ipv6
   )
 
-  ssh_localforwards_ipv4  = [for forward in local.ssh_localforwards : forward if forward.remote_host == "127.0.0.1"]
-  ssh_localforwards_ipv6  = [for forward in local.ssh_localforwards : forward if forward.remote_host == "::1"]
-  ssh_localforwards_other = [for forward in local.ssh_localforwards : forward if forward.remote_host != "127.0.0.1" && forward.remote_host != "::1"]
+
+  ssh_localforwards_ipv4  = [for forward in local.ssh_localforwards : forward if contains(local.lh_v4, forward.remote_host)]
+  ssh_localforwards_ipv6  = [for forward in local.ssh_localforwards : forward if contains(local.lh_v6, forward.remote_host) && strcontains(forward.remote_host, "[")]
+  ssh_localforwards_other = [for forward in local.ssh_localforwards : forward if !contains(local.lh_both, forward.remote_host)]
 
   vm_defaults = {
     user          = "ubuntu"
@@ -729,8 +776,7 @@ locals {
 
   packages = sort(distinct(concat(local.packages_defaults, local.packages_wg, try(var.packages, []))))
 
-  stack_name = local.stack.name != "" ? local.stack.name : "${local.stack.prefix}"
-
+  stack_name    = local.stack.name != "" ? local.stack.name : "${local.stack.prefix}"
   this_vm_name  = local.stack.name != "" ? local.stack.name : "vm-${local.stack.prefix}"
   this_lb_name  = "net-lb-${local.stack.prefix}"
   this_vcn_name = "net-${local.stack.vcn_dns_prefix == "net" ? "" : "${local.stack.vcn_dns_prefix}-"}${local.stack.prefix}"
