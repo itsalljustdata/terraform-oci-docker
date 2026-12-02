@@ -18,6 +18,13 @@ Host ${join(" ", ssh_aliases)} ${join(" ", ssh_aliases_ipv6)}
    User ${ssh_user}
    Port ${ssh_port}
    LogLevel ${ssh_log_level}
+   # UserKnownHostsFile NUL
+   #
+   # StrictHostKeyChecking no 
+   # 'StrictHostKeyChecking no' disables SSH server authentication,
+   # so a machine intercepting the connection could impersonate the VM.
+   # Once the VM is "properly" created, then set it to 
+   StrictHostKeyChecking accept-new
 
 Host ${join(" ", ssh_aliases)}
    HostName ${public_IPv4}
