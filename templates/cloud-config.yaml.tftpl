@@ -111,8 +111,23 @@ ansible:
 #
 # Writing cloud init files
 #
-%{ if (length(ansible.playbooks) > 0 && ansible.enabled) || length(cloud_init_files) > 0 ~}
 write_files:
+%{ if contains(packages, "fastfetch")~}
+  - path: /etc/update-motd.d/10-fastfetch
+    permissions: '0755'
+    owner: root:root
+    defer: false
+    content: |
+      #!/bin/sh
+      [ -r /etc/lsb-release ] && . /etc/lsb-release
+
+      if [ -z "$DISTRIB_DESCRIPTION" ] && [ -x /usr/bin/lsb_release ]; then
+              # Fall back to using the very slow lsb_release utility
+              DISTRIB_DESCRIPTION=$(lsb_release -s -d)
+      fi
+      if [ command -v fastfetch >/dev/null 2>&1 ]; then
+        fastfetch
+      fi
 %{ endif ~}
 %{ if ansible.enabled ~}
 %{ if length(ansible.playbooks) == 0 ~}
@@ -166,6 +181,7 @@ write_files:
 #
 runcmd:
   - rm -f "/etc/skel/.ssh/config.d/.config.dummy" # delete the dummy file if it exists
+  - find /etc/update-motd.d/ -type f -not -name "10-fastfetch" -delete
   - systemctl daemon-reload
   - runuser -u ${vm_user} -- /bin/bash -c "mkdir -p /home/${vm_user}/.ssh/config.d"
   - find "/home/${vm_user}" -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
