@@ -31,7 +31,7 @@ Host ${join(" ", ssh_aliases)} ${join(" ", ssh_aliases_ipv6)}
 %{ for forward in ssh_localforwards_other ~}
    LocalForward ${forward.local_port} ${forward.remote_host}:${forward.remote_port}
 %{ endfor ~}
-%{ end if ~}
+%{ endif ~}
 
 
 Host ${join(" ", ssh_aliases)}
@@ -42,7 +42,7 @@ Host ${join(" ", ssh_aliases)}
 %{ for forward in ssh_localforwards_ipv4 ~}
    LocalForward ${forward.local_port} ${forward.remote_host}:${forward.remote_port}
 %{ endfor ~}
-%{ end if ~}
+%{ endif ~}
 %{ if public_IPv6 != "" ~}
 
 
