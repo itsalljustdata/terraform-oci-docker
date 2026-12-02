@@ -54,6 +54,9 @@ locals {
     ssh_port         = local.ssh.public_port
     git              = local.git
     ansible          = local.ansible
+    ssh_localforwards_ipv4    = local.ssh_localforwards_ipv4
+    ssh_localforwards_ipv6    = local.ssh_localforwards_ipv6
+    ssh_localforwards_other   = local.ssh_localforwards_other
   })
 
   # ansible_deploy_key = (

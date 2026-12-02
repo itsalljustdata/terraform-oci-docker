@@ -24,6 +24,16 @@ variable "locale" {
   default     = "en_AU.UTF-8"
 }
 
+variable "ssh_localforwards" {
+  type = list(object({
+    remote_port = number
+    local_port  = optional(number)
+    remote_host = optional(string)
+  }))
+  description = "List of local port forwards for SSH."
+  default     = []
+}
+
 variable "oci" {
   type = object({
     tenancy_ocid     = optional(string)
@@ -163,9 +173,9 @@ variable "storage" {
 
 variable "ansible" {
   type = object({
-    enabled         = optional(bool)
+    enabled = optional(bool)
     # deploy_key_path = optional(string)
-    repository      = optional(string)
+    repository = optional(string)
     playbooks = optional(list(object({
       name = string
       vars = optional(list(object({
@@ -237,9 +247,9 @@ variable "cloudflared" {
 
 variable "netbird" {
   type = object({
-    enabled         = optional(bool)
-    setup_key       = optional(string)
-    extra_args     = optional(string)
+    enabled    = optional(bool)
+    setup_key  = optional(string)
+    extra_args = optional(string)
   })
   description = "Optional Netbird settings for the VM."
 
@@ -340,8 +350,8 @@ locals {
   }
 
   netbird_defaults = {
-    enabled   = false
-    setup_key = ""
+    enabled    = false
+    setup_key  = ""
     extra_args = "--allow-server-ssh --enable-ssh-sftp --log-level info"
   }
 
@@ -355,10 +365,10 @@ locals {
     tunnel_token = ""
   }
   ansible_defaults = {
-    enabled         = false
+    enabled = false
     # deploy_key_path = null
-    repository      = "https://github.com/itsalljustdata/ansible-playbooks.git"
-    playbooks       = []
+    repository = "https://github.com/itsalljustdata/ansible-playbooks.git"
+    playbooks  = []
     # deploy_key      = null
   }
 
@@ -380,6 +390,41 @@ locals {
     "wget"
   ]
 
+
+  ssh_localforwards_tmp = [
+    for forward in try(var.ssh_localforwards, []) : merge(forward, {
+      local_port = forward.local_port != null ? forward.local_port : forward.remote_port
+    })
+  ]
+
+  ssh_localforwards_specified = [
+    for forward in local.ssh_localforwards_tmp : forward
+    if forward.remote_host != null && forward.remote_host != "127.0.0.1" && forward.remote_host != "::1"
+  ]
+
+  ssh_localforwards_localhost_ipv4 = [
+    for forward in local.ssh_localforwards_tmp : merge(forward, {
+      remote_host = "127.0.0.1"
+    })
+    if forward.remote_host == null || forward.remote_host == "127.0.0.1"
+  ]
+
+  ssh_localforwards_localhost_ipv6 = local.network.ipv6_enabled ? [
+    for forward in local.ssh_localforwards_tmp : merge(forward, {
+      remote_host = "::1"
+    })
+    if forward.remote_host == null || forward.remote_host == "::1"
+  ] : []
+
+  ssh_localforwards = concat(
+    local.ssh_localforwards_specified,
+    local.ssh_localforwards_localhost_ipv4,
+    local.ssh_localforwards_localhost_ipv6
+  )
+
+  ssh_localforwards_ipv4  = [for forward in local.ssh_localforwards : forward if forward.remote_host == "127.0.0.1"]
+  ssh_localforwards_ipv6  = [for forward in local.ssh_localforwards : forward if forward.remote_host == "::1"]
+  ssh_localforwards_other = [for forward in local.ssh_localforwards : forward if forward.remote_host != "127.0.0.1" && forward.remote_host != "::1"]
 
   vm_defaults = {
     user          = "ubuntu"
@@ -442,26 +487,26 @@ locals {
 
 
   pangolin_default_url = "https://app.pangolin.net"
-  pangolin    = merge({
-                        enabled = false
+  pangolin = merge({
+    enabled = false
 
-                        dashboard_url = local.pangolin_default_url
-                        base_domain   = local.stack.domain_suffix
-                        site_id       = "***UNDEFINED***"
-                        site_secret   = "***UNDEFINED***"
-                        admin_email   = "${local.vm.user}@${local.stack.domain_suffix}"
+    dashboard_url = local.pangolin_default_url
+    base_domain   = local.stack.domain_suffix
+    site_id       = "***UNDEFINED***"
+    site_secret   = "***UNDEFINED***"
+    admin_email   = "${local.vm.user}@${local.stack.domain_suffix}"
 
-                        log_level         = "info"
-                        cert_resolver     = "letsencrypt"
-                        cors_origin       = local.pangolin_default_url
-                        cors_credentials  = true
-                        gerbil_start_port = 51821
-                      },
-                      { for k, v in try(var.pangolin, {}) : k => v if v != null }
-                      )
-  netbird     = merge(local.netbird_defaults, { for k, v in try(var.netbird, {}) : k => v if v != null })
-  wireguard   = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v if v != null })
-  ansible_tmp = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v if v != null })
+    log_level         = "info"
+    cert_resolver     = "letsencrypt"
+    cors_origin       = local.pangolin_default_url
+    cors_credentials  = true
+    gerbil_start_port = 51821
+    },
+    { for k, v in try(var.pangolin, {}) : k => v if v != null }
+  )
+  netbird                  = merge(local.netbird_defaults, { for k, v in try(var.netbird, {}) : k => v if v != null })
+  wireguard                = merge(local.wireguard_defaults, { for k, v in try(var.wireguard, {}) : k => v if v != null })
+  ansible_tmp              = merge(local.ansible_defaults, { for k, v in try(var.ansible, {}) : k => v if v != null })
   ansible_playbooks_config = try(local.ansible_tmp.playbooks, [])
   # do_read_key = local.ansible_tmp.deploy_key_path != null && trimspace(local.ansible_tmp.deploy_key_path) != ""
 
@@ -485,8 +530,8 @@ locals {
       run_order = 20
     },
     {
-      name      = "configure-locale.yml"
-      vars      = [
+      name = "configure-locale.yml"
+      vars = [
         { key = "system_locale", value = var.locale }
       ]
       run_order = 25
@@ -494,8 +539,8 @@ locals {
     {
       name = "ssh-firewall-ufw.yml"
       vars = local.ssh.public_port == 22 ? [] : [
-          { key = "extra_ssh_port", value = local.ssh.public_port }
-        ]
+        { key = "extra_ssh_port", value = local.ssh.public_port }
+      ]
       run_order = 40
     }
 
@@ -624,11 +669,11 @@ locals {
   versions_all = flatten([
     for operating_system in sort(distinct([
       for image in local.images_all : image.operating_system
-    ])) : [
+      ])) : [
       for operating_system_version in reverse(sort(distinct([
         for image in local.images_all : image.operating_system_version
         if image.operating_system == operating_system
-      ]))) : {
+        ]))) : {
         operating_system         = operating_system
         operating_system_version = operating_system_version
       }

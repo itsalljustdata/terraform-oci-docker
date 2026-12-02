@@ -25,9 +25,34 @@ Host ${join(" ", ssh_aliases)} ${join(" ", ssh_aliases_ipv6)}
    # so a machine intercepting the connection could impersonate the VM.
    # Once the VM is "properly" created, then set it to 
    StrictHostKeyChecking accept-new
+%{ if length(ssh_localforwards_other) > 0 ~}
+
+   # Other (non-localhost) forwarding
+%{ for forward in ssh_localforwards_other ~}
+   LocalForward ${forward.local_port} ${forward.remote_host}:${forward.remote_port}
+%{ endfor ~}
+%{ end if ~}
+
 
 Host ${join(" ", ssh_aliases)}
    HostName ${public_IPv4}
-%{ if public_IPv6 != "" }
+%{ if length(ssh_localforwards_ipv4) > 0 ~}
+
+   # Localhost forwarding over IPv4
+%{ for forward in ssh_localforwards_ipv4 ~}
+   LocalForward ${forward.local_port} ${forward.remote_host}:${forward.remote_port}
+%{ endfor ~}
+%{ end if ~}
+%{ if public_IPv6 != "" ~}
+
+
 Host ${join(" ", ssh_aliases_ipv6)}
-   HostName ${public_IPv6}%{ endif }
+   HostName ${public_IPv6}
+%{ if length(ssh_localforwards_ipv6) > 0 ~}
+
+   # Localhost forwarding over IPv6
+%{ for forward in ssh_localforwards_ipv6 ~}
+   LocalForward ${forward.local_port} ${forward.remote_host}:${forward.remote_port}
+%{ endfor ~}
+%{ endif ~}
+%{ endif ~}
