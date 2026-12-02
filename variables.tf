@@ -16,7 +16,7 @@ variable "allow_ping" {
 variable "log_subnet_access" {
   type        = bool
   description = "Enable or disable logging of subnet access attempts."
-  default     = true
+  default     = false
 }
 
 variable "oci" {
