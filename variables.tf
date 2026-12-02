@@ -18,6 +18,11 @@ variable "log_subnet_access" {
   description = "Enable or disable logging of subnet access attempts."
   default     = false
 }
+variable "locale" {
+  type        = string
+  description = "System locale to configure on the VM."
+  default     = "en_AU.UTF-8"
+}
 
 variable "oci" {
   type = object({
@@ -475,17 +480,25 @@ locals {
       run_order = 15
     },
     {
+      name      = "zsh.yml"
+      vars      = []
+      run_order = 20
+    },
+    {
+      name      = "configure-locale.yml"
+      vars      = [
+        { key = "system_locale", value = var.locale }
+      ]
+      run_order = 25
+    },
+    {
       name = "ssh-firewall-ufw.yml"
       vars = local.ssh.public_port == 22 ? [] : [
           { key = "extra_ssh_port", value = local.ssh.public_port }
         ]
       run_order = 40
-    },
-    {
-      name      = "zsh.yml"
-      vars      = []
-      run_order = 20
     }
+
   ]
 
 
