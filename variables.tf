@@ -566,8 +566,7 @@ locals {
     {
       name = "docker-locations.yml"
       vars = [
-        { key = "mount_point", value = local.block_mounts[0].path },
-        { key = "vm_username", value = local.vm.user }
+        { key = "mount_point", value = local.block_mounts[0].path }
       ]
       run_order = 15
     },
@@ -582,6 +581,14 @@ locals {
         { key = "system_locale", value = var.locale }
       ]
       run_order = 25
+    },
+    {
+      name = "create-mount-symlinks.yml"
+      vars = [
+        { key = "mount_point", value = local.block_mounts[0].path },
+        { key = "vm_username", value = local.vm.user }
+      ]
+      run_order = 30
     },
     {
       name = "ssh-firewall-ufw.yml"

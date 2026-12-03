@@ -37,13 +37,13 @@ function prettify_json {
 
 function run_playbook {
   local playbook_name="$${1}"
-  local playbook_index="$${2}"
-  local playbookPrefix="$${paramDir}/$${playbook_index}_$${playbook_name}"
-  local playbookJSON="$${paramDir}/$${playbook_name}.json"
-  local playbookLog="$${playbookPrefix}.log"
-  local playbookLogErr="$${playbookPrefix}.err"
-  prettify_json "$${playbook_name}"
   if [ -z "$${restrict}" ] || [[ "$${playbook_name}" == $${restrict}* ]]; then
+    local playbook_index="$${2}"
+    local playbookPrefix="$${paramDir}/$${playbook_index}_$${playbook_name}"
+    local playbookJSON="$${paramDir}/$${playbook_name}.json"
+    local playbookLog="$${playbookPrefix}.log"
+    local playbookLogErr="$${playbookPrefix}.err"
+    prettify_json "$${playbook_name}"
     rm -f "$${playbookLog}" "$${playbookLogErr}"
     echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
     ansible-playbook "$${repoDir}/$${playbook_name}" \

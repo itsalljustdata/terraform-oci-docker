@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('apply', 'force', 'destroy', 'output')]
+    [ValidateSet('apply', 'force', 'destroy', 'output','console')]
     [string]$Action = 'apply',
 
     [Parameter(ValueFromRemainingArguments = $true)]
@@ -42,6 +42,7 @@ Set-Location $PSScriptRoot
 $terraformArgsDefault = @('-auto-approve', '-compact-warnings', '-no-color', '-input=false')
 $terraformArgumentsDestroy = @('-destroy') + $terraformArgsDefault
 $terraformArgumentsOutput = @('-refresh=false','-target=local_file.vm_output_files') + $terraformArgsDefault
+# $terraformArgsConsole = @('-target=local_file.console_history') + $terraformArgsDefault
 $terraformArguments = @('-replace=oci_core_instance.compute_instance') + $terraformArgsDefault
 $extraLogName=''
 
@@ -58,6 +59,10 @@ switch ($Action) {
         $terraformArguments = $terraformArgumentsOutput
         $extraLogName+='.' + $Action
     }
+    # 'console' {
+    #     $terraformArguments = $terraformArgsConsole
+    #     $extraLogName+='.' + $Action
+    # }
 }
 
 if ($TerraformArguments.Count -gt 0) {
