@@ -572,7 +572,9 @@ locals {
     },
     {
       name      = "zsh.yml"
-      vars      = []
+      vars      = [
+        { key = "ansible_user", value = local.vm.user }
+      ]
       run_order = 20
     },
     {
