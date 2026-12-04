@@ -199,7 +199,7 @@ def main() -> int:
     if not args.output:
         vm_resource = find_resource(state, "oci_core_instance", "compute_instance")
         vm_name = vm_resource.get("display_name") or "vm"
-        args.output = str(state_file.parent / "output" / vm_name / "console-history.log")
+        args.output = str(state_file.parent / "output" / vm_name / "console.log")
 
     output_file = Path(args.output).resolve()
     output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -256,15 +256,20 @@ def main() -> int:
          and not "(Reading database ..." in line
         ]
     cleanedText = "\n".join(cleanedLines)
+    sep =   [
+            "#",
+            "#"*80,
+            "#",
+            ]
     extra = "\n".join(
         [
-            "#",
+            *sep,
             "# End of console history",
-            "#",
+            *sep,
             f"# Size : {len(cleanedText):,} bytes",
             f"# Time : {now}",
             f"# TZ   : {vm_timezone}",
-            "#"
+            *sep
         ]
     )
 
