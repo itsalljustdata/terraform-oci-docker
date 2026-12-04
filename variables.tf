@@ -76,8 +76,35 @@ variable "network" {
       length(coalesce(var.network.vcn_cidr_blocks, [])) == 0 ||
       anytrue([
         for vcn_cidr in coalesce(var.network.vcn_cidr_blocks, []) :
-        can(cidrcontains(trimspace(vcn_cidr), trimspace(var.network.subnet_cidr_block))) &&
-        cidrcontains(trimspace(vcn_cidr), trimspace(var.network.subnet_cidr_block))
+        can(cidrhost(trimspace(vcn_cidr), 0)) &&
+        can(cidrhost(trimspace(var.network.subnet_cidr_block), 0)) &&
+        can(cidrhost(trimspace(var.network.subnet_cidr_block), -1)) &&
+        (
+          (
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), 0))[0]) * 16777216 +
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), 0))[1]) * 65536 +
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), 0))[2]) * 256 +
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), 0))[3])
+          ) >= (
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), 0))[0]) * 16777216 +
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), 0))[1]) * 65536 +
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), 0))[2]) * 256 +
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), 0))[3])
+          )
+        ) &&
+        (
+          (
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), -1))[0]) * 16777216 +
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), -1))[1]) * 65536 +
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), -1))[2]) * 256 +
+            tonumber(split(".", cidrhost(trimspace(var.network.subnet_cidr_block), -1))[3])
+          ) <= (
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), -1))[0]) * 16777216 +
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), -1))[1]) * 65536 +
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), -1))[2]) * 256 +
+            tonumber(split(".", cidrhost(trimspace(vcn_cidr), -1))[3])
+          )
+        )
       ])
     )
     error_message = "network.subnet_cidr_block must be contained within at least one network.vcn_cidr_blocks entry."

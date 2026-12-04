@@ -604,7 +604,30 @@ resource "oci_core_instance" "compute_instance" {
     precondition {
       condition = (
         trimspace(local.vm.local_ip) == "" ||
-        cidrcontains(trimspace(local.network.subnet_cidr_block), trimspace(local.vm.local_ip))
+        (
+          (
+            tonumber(split(".", trimspace(local.vm.local_ip))[0]) * 16777216 +
+            tonumber(split(".", trimspace(local.vm.local_ip))[1]) * 65536 +
+            tonumber(split(".", trimspace(local.vm.local_ip))[2]) * 256 +
+            tonumber(split(".", trimspace(local.vm.local_ip))[3])
+          ) >= (
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), 0))[0]) * 16777216 +
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), 0))[1]) * 65536 +
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), 0))[2]) * 256 +
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), 0))[3])
+          ) &&
+          (
+            tonumber(split(".", trimspace(local.vm.local_ip))[0]) * 16777216 +
+            tonumber(split(".", trimspace(local.vm.local_ip))[1]) * 65536 +
+            tonumber(split(".", trimspace(local.vm.local_ip))[2]) * 256 +
+            tonumber(split(".", trimspace(local.vm.local_ip))[3])
+          ) <= (
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), -1))[0]) * 16777216 +
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), -1))[1]) * 65536 +
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), -1))[2]) * 256 +
+            tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), -1))[3])
+          )
+        )
       )
       error_message = "vm.local_ip must belong to network.subnet_cidr_block (${coalesce(local.network.subnet_cidr_block, "unset")})."
     }
