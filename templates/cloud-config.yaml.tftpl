@@ -138,17 +138,12 @@ write_files:
     permissions: '0600'
     owner: ${vm_user}:${vm_user}
     defer: true
-%{ if length(playbook.vars) == 0 ~}
-    content: |
-      {}
-%{ else ~}
 %{ if encode_files ~}
     encoding: b64
     content: ${base64encode(jsonencode({ for var in playbook.vars : var.key => var.value }))}
 %{ else ~}
     content: |
       ${jsonencode({ for var in playbook.vars : var.key => var.value })}
-%{ endif ~}
 %{ endif ~}
 %{ endfor ~}
 %{ endif ~}
