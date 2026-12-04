@@ -110,6 +110,7 @@ variable "aliases" {
     value = string
   }))
   description = "List of aliases for the deployment."
+  default = []
 }
 
 variable "vm" {

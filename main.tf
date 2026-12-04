@@ -158,6 +158,8 @@ locals {
       }
       ".bash_aliases" = {
         content     = templatefile("${path.module}/templates/.bash_aliases.tftpl", {
+          aliases = local.aliases
+        })
         path        = "/etc/skel"
         permissions = "0644"
         defer       = false
