@@ -698,7 +698,8 @@ locals {
                   "/home/${local.vm.user}/cloud-init-playbooks", 
                   "${local.block_mounts[0].path}/compose"
                   ]
-        }
+        },
+        { key = "recurse", value = false }
       ]
       run_order = 50
     }
