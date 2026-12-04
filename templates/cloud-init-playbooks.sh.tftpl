@@ -125,7 +125,8 @@ if [ -f "$${git_dir}/requirements.yml" ]; then
   reqLog="$${out_dir}/$${zeroPrefix}_requirements.log"
   reqLogErr="$${out_dir}/$${zeroPrefix}_requirements.err"
   if [ -f "$${reqLog}" ] || [ -f "$${reqLogErr}" ]; then
-    echo "INFO: Ansible Galaxy requirements already installed" | tee -a "$${mainLog}"
+    :
+    #echo "INFO: Ansible Galaxy requirements already installed" | tee -a "$${mainLog}"
   else
     echo "INFO: Installing Ansible Galaxy requirements" | tee -a "$${mainLog}"
     ansible-galaxy install \
@@ -166,7 +167,23 @@ for i in "$${!playbooks[@]}"; do
     | tee -a "$${mainLog}"
 done
 
-echo "DEBUG: Deleting empty files"
-find {"$${out_dir}","$${in_dir}"} -type f -size 0 -print -delete
+sedRemoveList=(
+  '^\[WARNING\]: No inventory was parsed',
+  '^\[WARNING\]: provided hosts list is empty'
+)
+# remove specific Ansible warnings from error logs
+for pattern in "${sedRemoveList[@]}"; do
+  while IFS= read -r -d "" file; do
+    sed -i "/$${pattern}/d" "$${file}"
+  done < <(
+    find "$${out_dir}" -type f -name "*.err" -print0 |
+      while IFS= read -r -d "" file; do
+        grep -q "$${pattern}" "$${file}" && printf '%s\0' "$${file}"
+      done
+  )
+done
+
+# Delete empty files
+find {"$${out_dir}","$${in_dir}"} -type f -size 0 -delete
 
 %{ endif ~}

@@ -214,4 +214,4 @@ runcmd:
 %{ else ~}
   # No runcmd files to run
 %{ endif ~}
-  - apt-get autoremove -y
+  - apt-get autoremove -y > /dev/null 2>&1

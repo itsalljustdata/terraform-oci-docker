@@ -270,9 +270,9 @@ def main() -> int:
             *sep,
             "# End of console history",
             *sep,
-            f"# Size : {len(cleanedText):,} bytes",
             f"# Time : {now}",
             f"# TZ   : {vm_timezone}",
+            f"# Size : {len(cleanedText):,} bytes",
             *sep
         ]
     )
