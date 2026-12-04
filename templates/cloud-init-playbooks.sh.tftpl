@@ -31,14 +31,27 @@ fi
 function prettify_json {
   local playbook_name="$${1}"
   local playbookJSON="$${paramDir}/$${playbook_name}.json"
-  local theData=`cat "$${playbookJSON}"`
-  echo "$${theData}" | jq . > "$${playbookJSON}"
+  local first_line
+  local last_line
+
+  first_line=`head -n 1 "$${playbookJSON}" | tr -d '[:space:]'`
+  last_line=`tail -n 1 "$${playbookJSON}" | tr -d '[:space:]'`
+
+  if [[ ( "$${first_line}" == "{" && "$${last_line}" == "}" ) ||
+        ( "$${first_line}" == "[" && "$${last_line}" == "]" ) ||
+        ( "$${first_line}" == "{}" || "$${first_line}" == "[]" ) ]]; then
+#    echo "INFO: $${playbook_name}.json is already pretty."
+    :
+  else
+    jq . "$${playbookJSON}" > "$${playbookJSON}.tmp"
+    mv -f "$${playbookJSON}.tmp" "$${playbookJSON}"
+  fi
 }
 
 function run_playbook {
   local playbook_name="$${1}"
+  local playbook_index="$${2}"
   if [ -z "$${restrict}" ] || [[ "$${playbook_name}" == $${restrict}* ]]; then
-    local playbook_index="$${2}"
     local playbookPrefix="$${paramDir}/$${playbook_index}_$${playbook_name}"
     local playbookJSON="$${paramDir}/$${playbook_name}.json"
     local playbookLog="$${playbookPrefix}.log"
@@ -51,16 +64,14 @@ function run_playbook {
       2> >(tee -a "$${playbookLogErr}" >&2) \
       | tee -a "$${playbookLog}"
     echo "INFO: $${playbook_index} : $${playbook_name} : Finished" | tee -a "$${playbookLog}"
-  else
-    echo "INFO: $${playbook_index} : $${playbook_name} : Skipped" | tee -a "$${mainLog}"
+#  else
+#    echo "INFO: $${playbook_index} : $${playbook_name} : Skipped" | tee -a "$${mainLog}"
   fi
 }
 
-padLen=${length(tostring(length(ansible.playbooks)))+1} 
 %{for i, playbook in ansible.playbooks ~}
 #
-pb_ix=`printf "%0*d" $${padLen} ${i+1}`
-run_playbook "${playbook.name}" "$${pb_ix}" \
+run_playbook "${playbook.name}" "${format("%0*d", max(length(tostring(length(ansible.playbooks))), 2),i + 1)}" \
   2> >(tee -a "$${mainLogErr}" >&2) \
   | tee -a "$${mainLog}"
 %{ endfor ~}

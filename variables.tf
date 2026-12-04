@@ -104,6 +104,14 @@ variable "ssh" {
   }
 }
 
+variable "aliases" {
+  type = list(object({
+    name  = string
+    value = string
+  }))
+  description = "List of aliases for the deployment."
+}
+
 variable "vm" {
   type = object({
     user          = optional(string)
@@ -299,6 +307,28 @@ variable "pangolin" {
 }
 
 locals {
+
+  aliases_default = [
+    {
+      name  = "dc"
+      value = "docker compose"
+    },
+    {
+      name  = "dcd"
+      value = "dc down -v"
+    },
+    {
+      name  = "dcu"
+      value = "dc up -d"
+    },
+    {
+      name  = "dcdu"
+      value = "dcd; dcu"
+    }
+  ]
+
+  aliases = coalesce(var.aliases, local.aliases_default)
+
   git = {
     commit     = try(module.git_info.commit, "unknown")
     remote_url = try(module.git_info.remote_url, "unknown")
@@ -390,6 +420,7 @@ locals {
     "python3-pip",
     "tcpdump",
     "ufw",
+    "vim-tiny",
     "wget"
   ]
 

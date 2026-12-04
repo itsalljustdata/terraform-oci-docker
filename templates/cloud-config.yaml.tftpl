@@ -180,12 +180,24 @@ write_files:
 # Run commands
 #
 runcmd:
-  - rm -f "/etc/skel/.ssh/config.d/.config.dummy" # delete the dummy file if it exists
+  - find /etc/skel/.ssh -type f -size 0 -print -delete
   - find /etc/update-motd.d/ -type f -not -name "10-fastfetch" -delete
   - systemctl daemon-reload
   - runuser -u ${vm_user} -- /bin/bash -c "mkdir -p /home/${vm_user}/.ssh/config.d"
-  - find "/home/${vm_user}" -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
-  - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
+  - find "/home/${vm_user}" \( -type f -o -type d \) -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
+%{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
+  # Run Ansible playbooks
+%{ for playbook in ansible.playbooks ~}
+  - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh ${playbook.name}"
+%{ endfor ~}
+%{ else ~}
+  # No Ansible playbooks to run
+%{ endif ~}
+%{ if length(runcmd_files) > 0 ~}
+  # Run runcmd files
 %{ for name in runcmd_files ~}
   - bash /usr/local/sbin/${coalesce(try(cloud_init_files[name].name, null), name)}
 %{ endfor ~}
+%{ else ~}
+  # No runcmd files to run
+%{ endif ~}

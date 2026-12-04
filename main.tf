@@ -151,8 +151,14 @@ locals {
         defer       = false
       }
       ".config.dummy" = {
-        content     = "# Dummy file"
+        content     = ""
         path        = "/etc/skel/.ssh/config.d"
+        permissions = "0644"
+        defer       = false
+      }
+      ".bash_aliases" = {
+        content     = templatefile("${path.module}/templates/.bash_aliases.tftpl", {
+        path        = "/etc/skel"
         permissions = "0644"
         defer       = false
       }
