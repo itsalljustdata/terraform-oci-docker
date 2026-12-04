@@ -134,7 +134,7 @@ write_files:
   # No Ansible playbooks specified
 %{ else ~}
 %{ for playbook in ansible.playbooks ~}
-  - path: /home/${vm_user}/cloud-init-playbooks/${playbook.name}.json
+  - path: /home/${vm_user}/cloud-init-playbooks/input/${ansible_repo_name}/${playbook.name}.json
     permissions: '0600'
     owner: ${vm_user}:${vm_user}
     defer: true
@@ -186,10 +186,21 @@ runcmd:
   - runuser -u ${vm_user} -- /bin/bash -c "mkdir -p /home/${vm_user}/.ssh/config.d"
   - find "/home/${vm_user}" \( -type f -o -type d \) -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
 %{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
-  # Run Ansible playbooks
-%{ for playbook in ansible.playbooks ~}
-  - runuser -u "${vm_user}" -- /bin/bash "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh ${playbook.name}"
+  #
+  # Ansible playbooks (${length(ansible.playbooks)})
+  #
+  - >-
+    runuser -u "${vm_user}"
+    -- /bin/bash -c "export | tee /home/${vm_user}/env.txt"
+%{ for i, playbook in ansible.playbooks ~}
+  # ${i+1}/${length(ansible.playbooks)} : ${playbook.name}
+  - >-
+    runuser -u "${vm_user}"
+    -- /bin/bash
+    "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
+    --restrict "${playbook.name}"
 %{ endfor ~}
+  #
 %{ else ~}
   # No Ansible playbooks to run
 %{ endif ~}

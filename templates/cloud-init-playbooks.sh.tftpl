@@ -7,18 +7,33 @@ set -o pipefail
   echo "INFO: No Ansible playbooks to run."
 %{ else ~}
 
-if [ -z "$${1:-}" ]; then
-  restrict=""
-else
-  restrict="$${1:-}"
-fi
+restrict=""
+
+while [ "$${#}" -gt 0 ]; do
+  case "$${1}" in
+    --restrict|-r)
+      if [ "$${#}" -lt 2 ] || [ -z "$${2:-}" ]; then
+        echo "ERROR: --restrict/-r requires a value."
+        exit 2
+      fi
+      restrict="$${2}"
+      shift 2
+      ;;
+    *)
+      echo "ERROR: Unknown argument: $${1}"
+      exit 2
+      ;;
+  esac
+done
 
 paramDir="/home/${vm_user}/cloud-init-playbooks"
 jsonFile="./${ansible_repo_name}.json"
 repoDir="./${ansible_repo_name}"
+outputFolder="./output/${ansible_repo_name}"
 mainPrefix="./${ansible_repo_name}"
-mainLog="$${mainPrefix}.log"
-mainLogErr="$${mainPrefix}.err"
+mainLog="$${outputFolder}/${ansible_repo_name}.log"
+mainLogErr="$${outputFolder}/${ansible_repo_name}.err"
+mkdir -p "$${outputFolder}"
 cd "$${paramDir}"
 
 if [ -f "$${repoDir}/requirements.yml" ]; then
@@ -34,10 +49,10 @@ function run_playbook {
   local playbook_name="$${1}"
   local playbook_index="$${2}"
   if [ -z "$${restrict}" ] || [[ "$${playbook_name}" == $${restrict}* ]]; then
-    local playbookPrefix="$${paramDir}/$${playbook_index}_$${playbook_name}"
-    local playbookJSON="./$${playbook_name}.json"
-    local playbookLog="$${playbookPrefix}.log"
-    local playbookLogErr="$${playbookPrefix}.err"
+    local outNamePrefix="$${playbook_index}_$${playbook_name}"
+    local playbookJSON="./input/${ansible_repo_name}/$${playbook_name}.json"
+    local playbookLog="$${outputFolder}/$${outNamePrefix}.log"
+    local playbookLogErr="$${outputFolder}/$${outNamePrefix}.err"
     rm -f "$${playbookLog}" "$${playbookLogErr}"
     echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
     ansible-playbook "$${repoDir}/$${playbook_name}" \
