@@ -539,7 +539,7 @@ resource "oci_core_instance" "compute_instance" {
     # leave the VNIC without an ephemeral public IP to avoid 409 conflicts.
     assign_ipv6ip          = local.network.ipv6_enabled
     assign_public_ip       = !local.vm.create_reserved_ip
-    private_ip             = trimspace(local.vm.local_ip) != "" ? trimspace(local.vm.local_ip) : null
+    private_ip             = trimspace(local.vm.private_ip) != "" ? trimspace(local.vm.private_ip) : null
     display_name           = local.resource_names.primary_vnic
     hostname_label         = local.resource_names.hostname_label
     subnet_id              = oci_core_subnet.public_subnet.id
@@ -603,13 +603,13 @@ resource "oci_core_instance" "compute_instance" {
   lifecycle {
     precondition {
       condition = (
-        trimspace(local.vm.local_ip) == "" ||
+        trimspace(local.vm.private_ip) == "" ||
         (
           (
-            tonumber(split(".", trimspace(local.vm.local_ip))[0]) * 16777216 +
-            tonumber(split(".", trimspace(local.vm.local_ip))[1]) * 65536 +
-            tonumber(split(".", trimspace(local.vm.local_ip))[2]) * 256 +
-            tonumber(split(".", trimspace(local.vm.local_ip))[3])
+            tonumber(split(".", trimspace(local.vm.private_ip))[0]) * 16777216 +
+            tonumber(split(".", trimspace(local.vm.private_ip))[1]) * 65536 +
+            tonumber(split(".", trimspace(local.vm.private_ip))[2]) * 256 +
+            tonumber(split(".", trimspace(local.vm.private_ip))[3])
           ) >= (
             tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), 0))[0]) * 16777216 +
             tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), 0))[1]) * 65536 +
@@ -617,10 +617,10 @@ resource "oci_core_instance" "compute_instance" {
             tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), 0))[3])
           ) &&
           (
-            tonumber(split(".", trimspace(local.vm.local_ip))[0]) * 16777216 +
-            tonumber(split(".", trimspace(local.vm.local_ip))[1]) * 65536 +
-            tonumber(split(".", trimspace(local.vm.local_ip))[2]) * 256 +
-            tonumber(split(".", trimspace(local.vm.local_ip))[3])
+            tonumber(split(".", trimspace(local.vm.private_ip))[0]) * 16777216 +
+            tonumber(split(".", trimspace(local.vm.private_ip))[1]) * 65536 +
+            tonumber(split(".", trimspace(local.vm.private_ip))[2]) * 256 +
+            tonumber(split(".", trimspace(local.vm.private_ip))[3])
           ) <= (
             tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), -1))[0]) * 16777216 +
             tonumber(split(".", cidrhost(trimspace(local.network.subnet_cidr_block), -1))[1]) * 65536 +
@@ -629,7 +629,7 @@ resource "oci_core_instance" "compute_instance" {
           )
         )
       )
-      error_message = "vm.local_ip must belong to network.subnet_cidr_block (${coalesce(local.network.subnet_cidr_block, "unset")})."
+      error_message = "vm.private_ip must belong to network.subnet_cidr_block (${coalesce(local.network.subnet_cidr_block, "unset")})."
     }
   }
 

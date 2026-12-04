@@ -166,7 +166,7 @@ variable "vm" {
       memory_in_gbs = number
     }))
     create_reserved_ip = optional(bool)
-    local_ip = optional(string)
+    private_ip = optional(string)
   })
   description = "Logical grouping for the VM login, OS timezone, OCI image, shape, and flexible-shape sizing."
 
@@ -200,17 +200,17 @@ variable "vm" {
 
   validation {
     condition = (
-      var.vm.local_ip == null ||
-      trimspace(var.vm.local_ip) == "" ||
+      var.vm.private_ip == null ||
+      trimspace(var.vm.private_ip) == "" ||
       (
-        can(regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$", trimspace(var.vm.local_ip))) &&
+        can(regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$", trimspace(var.vm.private_ip))) &&
         alltrue([
-          for octet in split(".", trimspace(var.vm.local_ip)) :
+          for octet in split(".", trimspace(var.vm.private_ip)) :
           tonumber(octet) >= 0 && tonumber(octet) <= 255
         ])
       )
     )
-    error_message = "vm.local_ip must be null, an empty string, or a valid IPv4 address in dotted-decimal format."
+    error_message = "vm.private_ip must be null, an empty string, or a valid IPv4 address in dotted-decimal format."
   }
 }
 
@@ -573,7 +573,7 @@ locals {
       memory_in_gbs = 12
     }
     create_reserved_ip = false
-    local_ip = ""
+    private_ip = ""
   }
 
 
