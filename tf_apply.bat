@@ -16,5 +16,5 @@ if not "%ERRLVL%"=="0" (
 )
 
 echo Getting Console Output
-./console.bat
+./console.bat --wait
 exit /b %ERRORLEVEL%
