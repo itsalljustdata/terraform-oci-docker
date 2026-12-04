@@ -101,7 +101,7 @@ ansible:
   run_user: ${vm_user}
   setup_controller:
     repositories:
-      - path: /home/${vm_user}/${ansible_repo_name}
+      - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}
         source: ${ansible.repository}
 %{ else ~}
 #
@@ -201,3 +201,4 @@ runcmd:
 %{ else ~}
   # No runcmd files to run
 %{ endif ~}
+  - apt-get autoremove -y

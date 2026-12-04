@@ -465,6 +465,7 @@ locals {
   packages_wg = local.wireguard.enabled ? ["wireguard-tools", "iptables"] : []
 
   packages_defaults = [
+    "apt-listchanges",
     "curl",
     "bind9-dnsutils",
     "fastfetch",
@@ -477,6 +478,7 @@ locals {
     "python3-pip",
     "tcpdump",
     "ufw",
+    "unattended-upgrades",
     "vim-tiny",
     "wget"
   ]
