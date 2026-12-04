@@ -258,7 +258,7 @@ def main() -> int:
     cleanedText = "\n".join(cleanedLines)
     sep =   [
             "#",
-            "#"*80,
+            "#"*132,
             "#",
             ]
     extra = "\n".join(
