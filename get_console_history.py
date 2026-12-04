@@ -16,6 +16,9 @@ except ImportError:
     sys.exit(1)
 
 
+
+SANITY: int = 0
+
 CHUNK_SIZE:int  = 1048576
 ANSI_ESCAPE_RE = re.compile(
     r"(?:"
@@ -184,7 +187,11 @@ def main() -> int:
     parser.add_argument("--output", default="", help="Output log file")
     parser.add_argument("--history-id", default="", help="Use an existing console history OCID instead of creating one")
     parser.add_argument("--timeout", type=int, default=300, help="Capture wait timeout in seconds")
+    parser.add_argument("--wait", action="store_true", help="keep retrying until cloud-init is complete")
     args = parser.parse_args()
+
+    global SANITY
+    SANITY += 1
 
     state_file = Path(args.state).resolve()
     state = load_state(state_file)
@@ -257,8 +264,11 @@ def main() -> int:
         ]
     cleanedText = "\n".join(cleanedLines)
 
+    weCanExit = False
     if "[  OK  ] Reached target cloud-init.target - Cloud-init target." in cleanedText:
         print("\nCloud-init target reached\n", file=sys.stdout)
+        if args.wait:
+            weCanExit = True
 
     sep =   [
             "#",
@@ -284,11 +294,19 @@ def main() -> int:
     with output_file.open("w", encoding="utf-8", newline="") as handle:
         handle.write(cleanedText)
 
-    print(output_file)
-    
     # Delete this console history
     compute.delete_console_history(history_id)
-    
+
+    if args.wait and not weCanExit:
+        if SANITY == 10:
+            print("Reached maximum wait attempts for cloud-init.", file=sys.stderr)
+        else:
+            print("Waiting for cloud-init to complete...", file=sys.stderr)
+            time.sleep(30)  # Wait for 30 seconds before checking again
+            main()  # Retry the main function to check cloud-init status again
+    else:
+        print(output_file)
+
     return 0
 
 
