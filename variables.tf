@@ -69,6 +69,19 @@ variable "network" {
     ipv6_enabled      = optional(bool)
   })
   description = "Logical grouping for the VCN and subnet CIDR values."
+
+  validation {
+    condition = (
+      trimspace(coalesce(var.network.subnet_cidr_block, "")) == "" ||
+      length(coalesce(var.network.vcn_cidr_blocks, [])) == 0 ||
+      anytrue([
+        for vcn_cidr in coalesce(var.network.vcn_cidr_blocks, []) :
+        can(cidrcontains(trimspace(vcn_cidr), trimspace(var.network.subnet_cidr_block))) &&
+        cidrcontains(trimspace(vcn_cidr), trimspace(var.network.subnet_cidr_block))
+      ])
+    )
+    error_message = "network.subnet_cidr_block must be contained within at least one network.vcn_cidr_blocks entry."
+  }
 }
 
 variable "ssh" {
@@ -126,6 +139,7 @@ variable "vm" {
       memory_in_gbs = number
     }))
     create_reserved_ip = optional(bool)
+    local_ip = optional(string)
   })
   description = "Logical grouping for the VM login, OS timezone, OCI image, shape, and flexible-shape sizing."
 
@@ -155,6 +169,21 @@ variable "vm" {
   validation {
     condition     = try(trimspace(var.vm.password_hash), "") == "" || can(regex("^\\$6\\$", try(trimspace(var.vm.password_hash), "")))
     error_message = "vm.password_hash must be a SHA-512 crypt hash beginning with $6$."
+  }
+
+  validation {
+    condition = (
+      var.vm.local_ip == null ||
+      trimspace(var.vm.local_ip) == "" ||
+      (
+        can(regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$", trimspace(var.vm.local_ip))) &&
+        alltrue([
+          for octet in split(".", trimspace(var.vm.local_ip)) :
+          tonumber(octet) >= 0 && tonumber(octet) <= 255
+        ])
+      )
+    )
+    error_message = "vm.local_ip must be null, an empty string, or a valid IPv4 address in dotted-decimal format."
   }
 }
 
@@ -517,6 +546,7 @@ locals {
       memory_in_gbs = 12
     }
     create_reserved_ip = false
+    local_ip = ""
   }
 
 

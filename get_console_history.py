@@ -199,6 +199,17 @@ def main() -> int:
         vm_name = vm_resource.get("display_name") or "vm"
         args.output = str(state_file.parent / "output" / vm_name / "console-history.log")
 
+    output_file = Path(args.output).resolve()
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+
+    if output_file.exists():
+        suffixes = output_file.suffixes
+        suffixes.append('.backup')
+        backupFile = Path(output_file.with_suffix("".join(suffixes)))
+        if backupFile.exists():
+            backupFile.unlink()
+        output_file.rename(backupFile)
+
     tfvars_file = (state_file.parent / args.tfvars).resolve()
     config = load_config(args.profile, tfvars_file)
     oci.config.validate_config(config)
@@ -210,15 +221,13 @@ def main() -> int:
         display_name = f"{vm_name}-console-history-python"
         # print(f"Creating console history for instance: {vm_name}")
         compartment_id = vm_resource.get("compartment_id") or config["tenancy"]
-        delete_matching_console_histories(compute, compartment_id, instance_id, display_name)
+        #delete_matching_console_histories(compute, compartment_id, instance_id, display_name)
         history = capture_history(compute, instance_id, display_name)
         history_id = history.id
         wait_for_capture(compute, history_id, args.timeout)
 
     console_text, byte_count = download_history(compute, history_id)
 
-    output_file = Path(args.output).resolve()
-    output_file.parent.mkdir(parents=True, exist_ok=True)
 
 
     cleanText = "\n".join([
