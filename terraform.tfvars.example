@@ -78,6 +78,7 @@ vm = {
     ocpus         = 2
     memory_in_gbs = 12
   }
+  private_ip = "172.16.70.10"
 }
 
 storage = {
