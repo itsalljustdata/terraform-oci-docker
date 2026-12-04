@@ -623,9 +623,9 @@ locals {
   stack       = merge(local.stack_defaults, { for k, v in try(var.stack, {}) : k => v if v != null })
   network     = merge(local.network_defaults, { for k, v in try(var.network, {}) : k => v if v != null })
   ssh         = merge(local.ssh_defaults, { for k, v in try(var.ssh, {}) : k => v if v != null })
-  storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v != null })
-  warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v != null })
-  cloudflared = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v != null })
+  storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
+  warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v if v != null })
+  cloudflared = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
 
 
   pangolin_default_url = "https://app.pangolin.net"
