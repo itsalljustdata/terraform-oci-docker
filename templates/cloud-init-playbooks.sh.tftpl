@@ -105,7 +105,7 @@ fi
 mkdir -p {"$${out_dir}","$${in_dir}"}
 
 rm -rf -- "$out_dir_link"
-ln -sfn "$out_dir" "$out_dir_link"
+ln --symbolic --force --relative --no-dereference "$out_dir" "$out_dir_link"
 
 pad_len="$${#playbook_count}"
 if [ "$${pad_len}" -lt 2 ]; then
