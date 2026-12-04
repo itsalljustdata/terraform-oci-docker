@@ -190,9 +190,6 @@ def main() -> int:
     parser.add_argument("--wait", action="store_true", help="keep retrying until cloud-init is complete")
     args = parser.parse_args()
 
-    global SANITY
-    SANITY += 1
-
     state_file = Path(args.state).resolve()
     state = load_state(state_file)
 
@@ -211,13 +208,6 @@ def main() -> int:
     output_file = Path(args.output).resolve()
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    if output_file.exists():
-        suffixes = output_file.suffixes
-        suffixes.append('.backup')
-        backupFile = Path(output_file.with_suffix("".join(suffixes)))
-        if backupFile.exists():
-            backupFile.unlink()
-        output_file.rename(backupFile)
 
     tfvars_file = (state_file.parent / args.tfvars).resolve()
     config = load_config(args.profile, tfvars_file)
@@ -243,67 +233,95 @@ def main() -> int:
 
     compute = oci.core.ComputeClient(config)
 
-    if not history_id:
-        vm_resource = find_resource(state, "oci_core_instance", "compute_instance")
-        vm_name = vm_resource.get("display_name") or "console-history"
-        display_name = f"{vm_name}-console-history-python"
-        # print(f"Creating console history for instance: {vm_name}")
-        compartment_id = vm_resource.get("compartment_id") or config["tenancy"]
-        #delete_matching_console_histories(compute, compartment_id, instance_id, display_name)
-        history = capture_history(compute, instance_id, display_name)
-        history_id = history.id
-        wait_for_capture(compute, history_id, args.timeout)
+    vm_resource = find_resource(state, "oci_core_instance", "compute_instance")
+    vm_name = vm_resource.get("display_name") or "console-history"
+    display_name = f"{vm_name}-console"
+    # print(f"Creating console history for instance: {vm_name}")
+    compartment_id = vm_resource.get("compartment_id") or config["tenancy"]
+    instance_id = vm_resource.get("id")
 
-    console_text, byte_count = download_history(compute, history_id)
+    def doTheHistory(history_id=None):
+        if not history_id:
+            #delete_matching_console_histories(compute, compartment_id, instance_id, display_name)
+            history = capture_history(compute, instance_id, display_name)
+            history_id = history.id
+            wait_for_capture(compute, history_id, args.timeout)
 
-    cleanedLines = [
-        line.replace('�','')
-        for line in strip_escape_sequences(console_text).splitlines()
-        if line.strip()
-         and not "(Reading database ..." in line
-        ]
-    cleanedText = "\n".join(cleanedLines)
+        console_text, byte_count = download_history(compute, history_id)
 
-    weCanExit = False
-    if "[  OK  ] Reached target cloud-init.target - Cloud-init target." in cleanedText:
-        print("\nCloud-init target reached\n", file=sys.stdout)
-        if args.wait:
-            weCanExit = True
-
-    sep =   [
-            "#",
-            "#"*132,
-            "#",
+        cleanedLines = [
+            line.replace('�','')
+            for line 
+            # in strip_escape_sequences(console_text).splitlines()
+            in console_text.splitlines()
+            if line.strip()
+            and not "(Reading database ..." in line
             ]
-    extra = "\n".join(
-        [
-            *sep,
-            "# End of console history",
-            *sep,
-            f"# Time : {now}",
-            f"# TZ   : {vm_timezone}",
-            f"# Size : {len(cleanedText):,} bytes",
-            *sep
-        ]
-    )
+        cleanedText = "\n".join(cleanedLines)
 
-    cleanedText += "\n" + extra
-    # print (f"Original : {len(console_text):<10,}")
-    # print (f"Cleaned  : {len(cleanText):<10,}")
+        weCanExit = False
 
-    with output_file.open("w", encoding="utf-8", newline="") as handle:
-        handle.write(cleanedText)
+        ciTarget =  len([
+                        l for l in cleanedLines 
+                        if  "reached target" in l.lower()
+                          and "cloud-init.target" in l.lower()
+                          and " - cloud-init target." in l.lower()
+                    ]) > 0
 
-    # Delete this console history
-    compute.delete_console_history(history_id)
+        if ciTarget:
+            print("\nCloud-init target reached\n", file=sys.stdout)
+            if args.wait:
+                weCanExit = True
 
-    if args.wait and not weCanExit:
-        if SANITY == 10:
-            print("Reached maximum wait attempts for cloud-init.", file=sys.stderr)
-        else:
-            print("Waiting for cloud-init to complete...", file=sys.stderr)
-            time.sleep(30)  # Wait for 30 seconds before checking again
-            main()  # Retry the main function to check cloud-init status again
+        sep =   [
+                "#",
+                "#"*132,
+                "#",
+                ]
+        extra = "\n".join(
+            [
+                *sep,
+                "# End of console history",
+                *sep,
+                f"# Time : {now}",
+                f"# TZ   : {vm_timezone}",
+                f"# Size : {len(cleanedText):,} bytes",
+                *sep
+            ]
+        )
+
+        cleanedText += "\n" + extra
+        # print (f"Original : {len(console_text):<10,}")
+        # print (f"Cleaned  : {len(cleanText):<10,}")
+        if output_file.exists():
+            suffixes = output_file.suffixes
+            suffixes.append('.backup')
+            backupFile = Path(output_file.with_suffix("".join(suffixes)))
+            if backupFile.exists():
+                backupFile.unlink()
+            output_file.rename(backupFile)
+
+        with output_file.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(cleanedText)
+
+        # Delete this console history
+        compute.delete_console_history(history_id)
+
+        return weCanExit, None
+
+    weCanExit, history_id = doTheHistory(history_id)
+
+    if args.wait:
+        while not weCanExit:
+            global SANITY
+            SANITY += 1
+            if SANITY == 10:
+                print("Reached maximum wait attempts for cloud-init.", file=sys.stderr)
+                break
+            else:
+                print(f"Waiting for cloud-init to complete{'...'*SANITY}", file=sys.stdout)
+                time.sleep(30)  # Wait for 30 seconds before checking again
+            weCanExit, history_id = doTheHistory(history_id)
     else:
         print(output_file)
 
