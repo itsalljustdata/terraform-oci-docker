@@ -187,7 +187,7 @@ locals {
         content = templatefile("${path.module}/templates/cloud-init-playbooks.json.tftpl", {
           ansible           = local.ansible
         })
-        permissions = "0755"
+        permissions = "0644"
         path        = "/home/${local.vm.user}/cloud-init-playbooks"
         owner       = "${local.vm.user}:${local.vm.user}"
         defer       = true
