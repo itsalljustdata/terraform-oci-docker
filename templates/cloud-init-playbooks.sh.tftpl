@@ -30,32 +30,6 @@ if [ -f "$${repoDir}/requirements.yml" ]; then
   echo "INFO: Installing Ansible Galaxy requirements : Finished" | tee -a "$${mainLog}"
 fi
 
-function prettify_json {
-  local playbook_name="$${1}"
-  local playbookJSON="./$${playbook_name}.json"
-  local first_line
-  local last_line
-
-  if [ ! -f "$${playbookJSON}" ]; then
-    echo "ERROR: $${playbookJSON} does not exist."
-    echo "{}" > "$${playbookJSON}"
-    return 1
-  fi
-
-  first_line=`head -n 1 "$${playbookJSON}" | tr -d '[:space:]'`
-  last_line=`tail -n 1 "$${playbookJSON}" | tr -d '[:space:]'`
-
-  if [[ ( "$${first_line}" == "{" && "$${last_line}" == "}" ) ||
-        ( "$${first_line}" == "[" && "$${last_line}" == "]" ) ||
-        ( "$${first_line}" == "{}" || "$${first_line}" == "[]" ) ]]; then
-#    echo "INFO: $${playbook_name}.json is already pretty."
-    :
-  else
-    jq . "$${playbookJSON}" > "$${playbookJSON}.tmp"
-    mv -f "$${playbookJSON}.tmp" "$${playbookJSON}"
-  fi
-}
-
 function run_playbook {
   local playbook_name="$${1}"
   local playbook_index="$${2}"
@@ -64,7 +38,6 @@ function run_playbook {
     local playbookJSON="./$${playbook_name}.json"
     local playbookLog="$${playbookPrefix}.log"
     local playbookLogErr="$${playbookPrefix}.err"
-    prettify_json "$${playbook_name}"
     rm -f "$${playbookLog}" "$${playbookLogErr}"
     echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
     ansible-playbook "$${repoDir}/$${playbook_name}" \
