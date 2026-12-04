@@ -184,9 +184,7 @@ runcmd:
   #
   # Ansible playbooks (${length(ansible.playbooks)})
   #
-  - >-
-    runuser -u "${vm_user}"
-    -- /bin/bash -c "export | tee /home/${vm_user}/env.txt"
+%{ if ansible.run_individually ~}
 %{ for i, playbook in ansible.playbooks ~}
   # ${i+1}/${length(ansible.playbooks)} : ${playbook.name}
   - >-
@@ -195,6 +193,12 @@ runcmd:
     "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
     --restrict "${playbook.name}"
 %{ endfor ~}
+%{ else ~}
+  # Run all Ansible playbooks together
+  - runuser -u "${vm_user}"
+    -- /bin/bash
+    "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
+%{ endif ~}
   #
 %{ else ~}
   # No Ansible playbooks to run

@@ -251,6 +251,7 @@ variable "ansible" {
       })))
       run_order = optional(number)
     })))
+    run_individually = optional(bool)
     # deploy_key = optional(string)
   })
   description = "Optional Ansible settings for the VM."
@@ -459,6 +460,7 @@ locals {
     # deploy_key_path = null
     repository = "https://github.com/itsalljustdata/ansible-playbooks.git"
     playbooks  = []
+    run_individually = false
     # deploy_key      = null
   }
 

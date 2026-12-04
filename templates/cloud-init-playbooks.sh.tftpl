@@ -27,14 +27,16 @@ while [ "$${#}" -gt 0 ]; do
 done
 
 paramDir="/home/${vm_user}/cloud-init-playbooks"
+cd "$${paramDir}"
+
 jsonFile="./${ansible_repo_name}.json"
 repoDir="./${ansible_repo_name}"
 outputFolder="./output/${ansible_repo_name}"
 mainPrefix="./${ansible_repo_name}"
 mainLog="$${outputFolder}/${ansible_repo_name}.log"
 mainLogErr="$${outputFolder}/${ansible_repo_name}.err"
+
 mkdir -p "$${outputFolder}"
-cd "$${paramDir}"
 
 if [ -f "$${repoDir}/requirements.yml" ]; then
   echo "INFO: Installing Ansible Galaxy requirements" | tee -a "$${mainLog}"
