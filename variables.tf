@@ -615,6 +615,7 @@ locals {
           value = local.ssh_public_keys_content
         }
       ]
+      run_order = 10
     }
     : null
   )
@@ -654,30 +655,37 @@ locals {
 
   ansible_default_playbooks = [
     {
+      name = "ssh-firewall-ufw.yml"
+      vars = local.ssh.public_port == 22 ? [] : [
+        { key = "extra_ssh_port", value = local.ssh.public_port }
+      ]
+      run_order = 10
+    },
+    {
       name      = "docker.yml"
       vars      = []
-      run_order = 10
+      run_order = 20
     },
     {
       name = "docker-locations.yml"
       vars = [
         { key = "mount_point", value = local.block_mounts[0].path }
       ]
-      run_order = 15
+      run_order = 25
     },
     {
       name      = "zsh.yml"
       vars      = [
         { key = "ansible_user", value = local.vm.user }
       ]
-      run_order = 20
+      run_order = 30
     },
     {
       name = "configure-locale.yml"
       vars = [
         { key = "system_locale", value = var.locale }
       ]
-      run_order = 25
+      run_order = 40
     },
     {
       name = "create-mount-symlinks.yml"
@@ -685,14 +693,7 @@ locals {
         { key = "mount_point", value = local.block_mounts[0].path },
         { key = "vm_username", value = local.vm.user }
       ]
-      run_order = 30
-    },
-    {
-      name = "ssh-firewall-ufw.yml"
-      vars = local.ssh.public_port == 22 ? [] : [
-        { key = "extra_ssh_port", value = local.ssh.public_port }
-      ]
-      run_order = 40
+      run_order = 50
     },
     {
       name = "prettify-json-folders.yml"
@@ -705,7 +706,7 @@ locals {
         },
         { key = "recurse", value = false }
       ]
-      run_order = 50
+      run_order = 60
     }
 
   ]
@@ -735,7 +736,7 @@ locals {
         { key = "netbird_profile_name", value = local.this_vm_name },
         { key = "netbird_owner", value = local.vm.user }
       ]
-      run_order = 30
+      run_order = 100
     }
     : null
   )
