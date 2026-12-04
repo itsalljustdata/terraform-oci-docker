@@ -689,6 +689,18 @@ locals {
         { key = "extra_ssh_port", value = local.ssh.public_port }
       ]
       run_order = 40
+    },
+    {
+      name = "prettify-json-folders.yml"
+      vars = [
+        { key = "json_folders",
+          value = [
+                  "/home/${local.vm.user}/cloud-init-playbooks", 
+                  "${local.block_mounts[0].path}/compose"
+                  ]
+        }
+      ]
+      run_order = 50
     }
 
   ]
