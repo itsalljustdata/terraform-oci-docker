@@ -15,8 +15,9 @@ cd "$${paramDir}"
 base_dir="$${paramDir}/${ansible_repo_name}"
 git_dir="$${base_dir}/git"
 out_dir_link="$${base_dir}/output"
-out_dir="$${out_dir_link}_`date +%Y%m%d%H%M%S`"
 in_dir="$${base_dir}/input"
+
+out_dir_suffix=""
 
 carryOn=1
 
@@ -28,6 +29,14 @@ while [ "$${#}" -gt 0 ]; do
         exit 2
       fi
       restrict="$${2}"
+      shift 2
+      ;;
+    --output|-o)
+      if [ "$${#}" -lt 2 ] || [ -z "$${2:-}" ]; then
+        echo "ERROR: --output/-o requires a value."
+        exit 2
+      fi
+      out_dir_suffix="$${2}"
       shift 2
       ;;
     --pull|-p)
@@ -71,6 +80,10 @@ if [ "$${carryOn}" -eq 0 ]; then
   echo "INFO: Exiting due to branch or pull operation."
   exit 0
 fi
+if [ -z "$${out_dir_suffix}" ]; then
+  out_dir_suffix="`date +%Y%m%d%H%M%S`"
+fi
+out_dir="$${out_dir_link}_$${out_dir_suffix}"
 
 jsonFile="$${base_dir}/${ansible_repo_name}.json"
 
