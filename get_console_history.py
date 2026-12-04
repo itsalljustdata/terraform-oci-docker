@@ -256,6 +256,10 @@ def main() -> int:
          and not "(Reading database ..." in line
         ]
     cleanedText = "\n".join(cleanedLines)
+
+    if "[  OK  ] Reached target cloud-init.target - Cloud-init target." in cleanedText:
+        print("\nCloud-init target reached\n", file=sys.stdout)
+
     sep =   [
             "#",
             "#"*132,
