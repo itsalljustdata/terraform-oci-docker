@@ -1,0 +1,3 @@
+${jsonencode([
+  for playbook in ansible.playbooks : playbook.name
+])}

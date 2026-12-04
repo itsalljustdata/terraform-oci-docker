@@ -14,6 +14,7 @@ else
 fi
 
 paramDir="/home/${vm_user}/cloud-init-playbooks"
+jsonFile="./${ansible_repo_name}.json"
 repoDir="./${ansible_repo_name}"
 mainPrefix="./${ansible_repo_name}"
 mainLog="$${mainPrefix}.log"
@@ -71,15 +72,35 @@ function run_playbook {
       2> >(tee -a "$${playbookLogErr}" >&2) \
       | tee -a "$${playbookLog}"
     echo "INFO: $${playbook_index} : $${playbook_name} : Finished" | tee -a "$${playbookLog}"
-#  else
-#    echo "INFO: $${playbook_index} : $${playbook_name} : Skipped" | tee -a "$${mainLog}"
   fi
 }
 
-%{for i, playbook in ansible.playbooks ~}
-#
-run_playbook "${playbook.name}" "${format(join("", ["%", "0", tostring(max(length(tostring(length(ansible.playbooks))), 2)), "d"]), i + 1)}" \
-  2> >(tee -a "$${mainLogErr}" >&2) \
-  | tee -a "$${mainLog}"
-%{ endfor ~}
+if [ ! -f "$${jsonFile}" ]; then
+  echo "ERROR: $${jsonFile} does not exist."
+  exit 1
+fi
+
+mapfile -t playbooks < <(
+  jq -r '.[]' "$${jsonFile}" 2>/dev/null
+)
+
+playbook_count="$${#playbooks[@]}"
+if [ "$${playbook_count}" -lt 1 ]; then
+  echo "INFO: No Ansible playbooks to run."
+  exit 0
+fi
+
+pad_len="$${#playbook_count}"
+if [ "$${pad_len}" -lt 2 ]; then
+  pad_len=2
+fi
+
+for i in "$${!playbooks[@]}"; do
+  playbook_name="$${playbooks[$i]}"
+  playbook_index=$(printf "%0$${pad_len}d" "$((i + 1))")
+  run_playbook "$${playbook_name}" "$${playbook_index}" \
+    2> >(tee -a "$${mainLogErr}" >&2) \
+    | tee -a "$${mainLog}"
+done
+
 %{ endif ~}
