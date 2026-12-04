@@ -71,7 +71,7 @@ function run_playbook {
 
 %{for i, playbook in ansible.playbooks ~}
 #
-run_playbook "${playbook.name}" "${format("%0*d", max(length(tostring(length(ansible.playbooks))), 2),i + 1)}" \
+run_playbook "${playbook.name}" "${format(join("", ["%", "0", tostring(max(length(tostring(length(ansible.playbooks))), 2)), "d"]), i + 1)}" \
   2> >(tee -a "$${mainLogErr}" >&2) \
   | tee -a "$${mainLog}"
 %{ endfor ~}
