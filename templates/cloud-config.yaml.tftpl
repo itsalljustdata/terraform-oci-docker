@@ -101,7 +101,7 @@ ansible:
   run_user: ${vm_user}
   setup_controller:
     repositories:
-      - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}
+      - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}/git
         source: ${ansible.repository}
 %{ else ~}
 #
@@ -134,7 +134,7 @@ write_files:
   # No Ansible playbooks specified
 %{ else ~}
 %{ for playbook in ansible.playbooks ~}
-  - path: /home/${vm_user}/cloud-init-playbooks/input/${ansible_repo_name}/${playbook.name}.json
+  - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}/input/${playbook.name}.json
     permissions: '0600'
     owner: ${vm_user}:${vm_user}
     defer: true

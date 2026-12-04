@@ -29,41 +29,12 @@ done
 paramDir="/home/${vm_user}/cloud-init-playbooks"
 cd "$${paramDir}"
 
-jsonFile="./${ansible_repo_name}.json"
-repoDir="./${ansible_repo_name}"
-outputFolder="./output/${ansible_repo_name}"
-mainPrefix="./${ansible_repo_name}"
-mainLog="$${outputFolder}/${ansible_repo_name}.log"
-mainLogErr="$${outputFolder}/${ansible_repo_name}.err"
+base_dir="$${paramDir}/${ansible_repo_name}"
+git_dir="$${base_dir}/git"
+out_dir="$${out_dir_link}_`date +%Y%m%d%H%M%S`"
+in_dir="$${base_dir}/input"
 
-mkdir -p "$${outputFolder}"
-
-if [ -f "$${repoDir}/requirements.yml" ]; then
-  echo "INFO: Installing Ansible Galaxy requirements" | tee -a "$${mainLog}"
-  ansible-galaxy install \
-    -r "$${repoDir}/requirements.yml" \
-    2> >(tee -a "$${mainLogErr}" >&2) \
-    | tee -a "$${mainLog}"
-  echo "INFO: Installing Ansible Galaxy requirements : Finished" | tee -a "$${mainLog}"
-fi
-
-function run_playbook {
-  local playbook_name="$${1}"
-  local playbook_index="$${2}"
-  if [ -z "$${restrict}" ] || [[ "$${playbook_name}" == $${restrict}* ]]; then
-    local outNamePrefix="$${playbook_index}_$${playbook_name}"
-    local playbookJSON="./input/${ansible_repo_name}/$${playbook_name}.json"
-    local playbookLog="$${outputFolder}/$${outNamePrefix}.log"
-    local playbookLogErr="$${outputFolder}/$${outNamePrefix}.err"
-    rm -f "$${playbookLog}" "$${playbookLogErr}"
-    echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
-    ansible-playbook "$${repoDir}/$${playbook_name}" \
-      -e @"$${playbookJSON}" \
-      2> >(tee -a "$${playbookLogErr}" >&2) \
-      | tee -a "$${playbookLog}"
-    echo "INFO: $${playbook_index} : $${playbook_name} : Finished" | tee -a "$${playbookLog}"
-  fi
-}
+jsonFile="$${base_dir}/${ansible_repo_name}.json"
 
 if [ ! -f "$${jsonFile}" ]; then
   echo "ERROR: $${jsonFile} does not exist."
@@ -80,17 +51,72 @@ if [ "$${playbook_count}" -lt 1 ]; then
   exit 0
 fi
 
+mkdir -p {"$${out_dir}","$${in_dir}"}
+
+out_dir_link="$${base_dir}/output"
+rm -rf -- "$out_dir_link"
+ln -sfn "$out_dir" "$out_dir_link"
+
 pad_len="$${#playbook_count}"
 if [ "$${pad_len}" -lt 2 ]; then
   pad_len=2
 fi
 
+function padded () {
+  local number="$1"
+  printf "%0$${pad_len}d" "$number"
+}
+
+zeroPrefix=$(padded 0)
+mainLog="$${out_dir}/$${zeroPrefix}_${ansible_repo_name}.log"
+mainLogErr="$${out_dir}/$${zeroPrefix}_${ansible_repo_name}.err"
+
+if [ -f "$${git_dir}/requirements.yml" ]; then
+  reqLog="$${out_dir}/$${zeroPrefix}_requirements.log"
+  reqLogErr="$${out_dir}/$${zeroPrefix}_requirements.err"
+  if [ -f "$${reqLog}" ] || [ -f "$${reqLogErr}" ]; then
+    echo "INFO: Ansible Galaxy requirements already installed" | tee -a "$${mainLog}"
+  else
+    echo "INFO: Installing Ansible Galaxy requirements" | tee -a "$${mainLog}"
+    ansible-galaxy install \
+      -r "$${git_dir}/requirements.yml" \
+      2> >(tee -a "$${reqLogErr}" >&2) \
+      | tee -a "$${reqLog}"
+    echo "INFO: Installing Ansible Galaxy requirements : Finished" | tee -a "$${mainLog}"
+  fi
+fi
+
+function run_playbook {
+  local playbook_name="$${1}"
+  local playbook_index="$${2}"
+  if [ -z "$${restrict}" ] || [[ "$${playbook_name}" == $${restrict}* ]]; then
+    local outNamePrefix="$${playbook_index}_$${playbook_name}"
+    local playbookJSON="$${in_dir}/$${playbook_name}.json"
+    local playbookLog="$${out_dir}/$${outNamePrefix}.log"
+    local playbookLogErr="$${out_dir}/$${outNamePrefix}.err"
+    if [ ! -f "$${playbookJSON}" ]; then
+      echo "{}" > "$${playbookJSON}"
+    fi
+    rm -f "$${playbookLog}" "$${playbookLogErr}"
+    echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
+    ansible-playbook "$${git_dir}/$${playbook_name}" \
+      -e @"$${playbookJSON}" \
+      2> >(tee -a "$${playbookLogErr}" >&2) \
+      | tee -a "$${playbookLog}"
+    echo "INFO: $${playbook_index} : $${playbook_name} : Finished" | tee -a "$${playbookLog}"
+  fi
+}
+
+
 for i in "$${!playbooks[@]}"; do
   playbook_name="$${playbooks[$i]}"
-  playbook_index=$(printf "%0$${pad_len}d" "$((i + 1))")
+  playbook_index=$(padded "$((i + 1))")
   run_playbook "$${playbook_name}" "$${playbook_index}" \
     2> >(tee -a "$${mainLogErr}" >&2) \
     | tee -a "$${mainLog}"
 done
+
+echo "DEBUG: Deleting empty files"
+find {"$${out_dir}","$${in_dir}"} -type f -size 0 -print -delete
 
 %{ endif ~}

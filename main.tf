@@ -188,7 +188,7 @@ locals {
           ansible           = local.ansible
         })
         permissions = "0644"
-        path        = "/home/${local.vm.user}/cloud-init-playbooks"
+        path        = "/home/${local.vm.user}/cloud-init-playbooks/${local.ansible_repo_name}"
         owner       = "${local.vm.user}:${local.vm.user}"
         defer       = true
       }
