@@ -172,7 +172,7 @@ sedRemoveList=(
   '^\[WARNING\]: provided hosts list is empty'
 )
 # remove specific Ansible warnings from error logs
-for pattern in "${sedRemoveList[@]}"; do
+for pattern in "$${sedRemoveList[@]}"; do
   while IFS= read -r -d "" file; do
     sed -i "/$${pattern}/d" "$${file}"
   done < <(
