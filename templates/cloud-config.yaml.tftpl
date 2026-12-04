@@ -193,13 +193,14 @@ runcmd:
     -- /bin/bash
     "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
     --restrict "${playbook.name}"
-    --output "_cloud_init"
+    --output "cloud_init"
 %{ endfor ~}
 %{ else ~}
   # Run all Ansible playbooks together
   - runuser -u "${vm_user}"
     -- /bin/bash
     "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
+    --output "cloud_init"
 %{ endif ~}
   #
 %{ else ~}
