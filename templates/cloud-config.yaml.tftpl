@@ -103,6 +103,7 @@ ansible:
     repositories:
       - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}/git
         source: ${ansible.repository}
+        version: ${ansible.branch}
 %{ else ~}
 #
 # No Ansible configuration

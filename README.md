@@ -31,10 +31,17 @@ Main configuration is grouped in `terraform.tfvars`:
 - `stack`: names, prefixes, and domain labels
 - `network`: VCN and subnet CIDRs
 - `ssh`: public keys, allowed CIDRs, SSH port, aliases, and firewall command
-- `vm`: login user, password/hash, timezone, image, shape, and reserved IP
-- `storage`: OCI block volumes and mount configuration
-- `ansible`: repository, deploy key, and playbooks with extra vars
-- `docker`, `cloudflared`, `netbird`, `warp`, `pangolin`, `wireguard`: optional feature settings
+- `vm`: login user, password/hash, timezone, image, shape, reserved IP, and optional LAN `local_ip`
+
+### Network Address Validation
+
+When `vm.local_ip` is set, Terraform validates that:
+
+- The value is a valid IPv4 address.
+- It belongs to `network.subnet_cidr_block`.
+- `network.subnet_cidr_block` belongs to at least one `network.vcn_cidr_blocks` entry.
+
+Leave `local_ip` as `null` or `""` to let OCI assign the instance IP automatically.
 
 ## Apply Script
 
@@ -59,11 +66,15 @@ Cloud-init and generated VM files are written beneath `output/<vm-name>/`.
 
 The generated cloud-init configuration can clone `ansible.repository` and run playbooks in the `ansible.playbooks` list. Per-playbook extra vars are written to JSON files under `/home/<user>/cloud-init-playbooks/`.
 
-Run playbooks manually after boot:
+The consolidated runner is under `/home/<user>/cloud-init-playbooks/<repo-name>.sh`. Run individual playbooks with:
 
 ```bash
-sudo runuser -u badger -- /bin/bash /home/badger/cloud-init-playbooks/cloud-init-playbooks.sh
+sudo /home/badger/cloud-init-playbooks/ansible-playbooks.sh --restrict docker.yml
+# Short form:
+sudo /home/badger/cloud-init-playbooks/ansible-playbooks.sh -r docker.yml
 ```
+
+Run every configured playbook without `--restrict`. Logs and input files are stored in timestamped output directories beneath the cloud-init playbook directory.
 
 ## Security
 

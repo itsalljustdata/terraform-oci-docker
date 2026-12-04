@@ -43,6 +43,7 @@ ansible = {
   enabled          = true
   deploy_key_path  = "~/.ssh/id_ed25519"
   repository       = "https://github.com/example/ansible-playbooks.git"
+  branch           = "main"
   playbooks = [
     {
       name = "ssh-firewall-ufw.yml"

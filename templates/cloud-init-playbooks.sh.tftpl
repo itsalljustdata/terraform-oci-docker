@@ -9,6 +9,17 @@ set -o pipefail
 
 restrict=""
 
+paramDir="/home/${vm_user}/cloud-init-playbooks"
+cd "$${paramDir}"
+
+base_dir="$${paramDir}/${ansible_repo_name}"
+git_dir="$${base_dir}/git"
+out_dir_link="$${base_dir}/output"
+out_dir="$${out_dir_link}_`date +%Y%m%d%H%M%S`"
+in_dir="$${base_dir}/input"
+
+carryOn=1
+
 while [ "$${#}" -gt 0 ]; do
   case "$${1}" in
     --restrict|-r)
@@ -19,20 +30,40 @@ while [ "$${#}" -gt 0 ]; do
       restrict="$${2}"
       shift 2
       ;;
+    --pull|-p)
+      current_branch=$(git -C "$${git_dir}" symbolic-ref --quiet --short HEAD)
+      echo "INFO: Pulling latest changes for the Ansible repository"
+      echo "INFO: Repository: ${ansible.repository}"
+      echo "INFO: Branch    : $${current_branch}"
+      if [ -z "$${current_branch:-}" ]; then
+        echo "ERROR: The Ansible repository is in a detached HEAD state."
+        exit 2
+      fi
+      echo "INFO: Branch: $${current_branch}"
+      git -C "$${git_dir}" fetch origin "$${current_branch}"
+      git -C "$${git_dir}" checkout -B "$${current_branch}" "origin/$${current_branch}"
+      shift 1
+      carryOn=0
+      ;;
+    --branch|-b)
+      echo "INFO: Repository: ${ansible.repository}"
+      local newBranch="$${2}"
+      git -C "$${git_dir}" fetch origin "$${newBranch}"
+      git -C "$${git_dir}" checkout -B "$${newBranch}" "origin/$${newBranch}"
+      echo "INFO: Branch    : $${newBranch}"
+      shift 2
+      carryOn=0
+      ;;
     *)
       echo "ERROR: Unknown argument: $${1}"
       exit 2
       ;;
   esac
 done
-
-paramDir="/home/${vm_user}/cloud-init-playbooks"
-cd "$${paramDir}"
-
-base_dir="$${paramDir}/${ansible_repo_name}"
-git_dir="$${base_dir}/git"
-out_dir="$${out_dir_link}_`date +%Y%m%d%H%M%S`"
-in_dir="$${base_dir}/input"
+if [ "$${carryOn}" -eq 0 ]; then
+  echo "INFO: Exiting due to branch or pull operation."
+  exit 0
+fi
 
 jsonFile="$${base_dir}/${ansible_repo_name}.json"
 
@@ -53,7 +84,6 @@ fi
 
 mkdir -p {"$${out_dir}","$${in_dir}"}
 
-out_dir_link="$${base_dir}/output"
 rm -rf -- "$out_dir_link"
 ln -sfn "$out_dir" "$out_dir_link"
 

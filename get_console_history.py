@@ -6,6 +6,8 @@ import re
 import sys
 import time
 from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 try:
     import oci
@@ -213,6 +215,25 @@ def main() -> int:
     tfvars_file = (state_file.parent / args.tfvars).resolve()
     config = load_config(args.profile, tfvars_file)
     oci.config.validate_config(config)
+
+
+    vm_output = state.get("outputs", {}).get("vm", {}).get("value", {})
+    vm_timezone = str(vm_output.get("timezone") or "UTC")
+
+    while True:
+        fallbackTZ = "UTC"
+        try:
+            vm_tz = ZoneInfo(vm_timezone)
+            break
+        except ZoneInfoNotFoundError:
+            if vm_timezone == fallbackTZ:
+                raise SystemExit(f"Timezone '{vm_timezone}' not found and fallback to UTC failed.")
+            print(f"Timezone '{vm_timezone}' not found. Falling back to UTC.", file=sys.stderr)
+            vm_timezone = fallbackTZ
+            continue
+
+    now = datetime.now(tz=vm_tz).isoformat()
+
     compute = oci.core.ComputeClient(config)
 
     if not history_id:
@@ -228,19 +249,31 @@ def main() -> int:
 
     console_text, byte_count = download_history(compute, history_id)
 
-
-
-    cleanText = "\n".join([
+    cleanedLines = [
         line.replace('�','')
         for line in strip_escape_sequences(console_text).splitlines()
         if line.strip()
-    ])
+         and not "(Reading database ..." in line
+        ]
+    cleanedText = "\n".join(cleanedLines)
+    extra = "\n".join(
+        [
+            "#",
+            "# End of console history",
+            "#",
+            f"# Size : {len(cleanedText):,} bytes",
+            f"# Time : {now}",
+            f"# TZ   : {vm_timezone}",
+            "#"
+        ]
+    )
 
+    cleanedText += "\n" + extra
     # print (f"Original : {len(console_text):<10,}")
     # print (f"Cleaned  : {len(cleanText):<10,}")
 
     with output_file.open("w", encoding="utf-8", newline="") as handle:
-        handle.write(cleanText)
+        handle.write(cleanedText)
 
     print(output_file)
     
