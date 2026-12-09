@@ -54,22 +54,6 @@ while [ "$${#}" -gt 0 ]; do
       shift 1
       carryOn=0
       ;;
-    --branch|-b)
-      echo "INFO: Repository: ${ansible.repository}"
-      newBranch="$${2}"
-      current_branch=$(git -C "$${git_dir}" symbolic-ref --quiet --short HEAD)
-      if [ "$${newBranch}" == "$${current_branch}" ]; then
-        echo "INFO: Already on branch $${newBranch}"
-        shift 2
-        carryOn=0
-        continue
-      fi
-      git -C "$${git_dir}" fetch origin "$${newBranch}"
-      git -C "$${git_dir}" checkout -B "$${newBranch}" "origin/$${newBranch}"
-      echo "INFO: Branch    : $${newBranch}"
-      shift 2
-      carryOn=0
-      ;;
     *)
       echo "ERROR: Unknown argument: $${1}"
       exit 2

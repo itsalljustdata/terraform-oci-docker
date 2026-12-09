@@ -15,9 +15,39 @@ except ImportError:
     print("The oci module is required. Please install it with 'pip install oci'.")
     sys.exit(1)
 
+def retryable_oci_error(exc: BaseException) -> bool:
+    status = getattr(exc, "status", None)
+    if status == 429 or (isinstance(status, int) and 500 <= status < 600):
+        return True
+
+    if isinstance(exc, oci.exceptions.RequestException):
+        return True
+
+    return isinstance(exc, (ConnectionError, TimeoutError, BrokenPipeError))
+
+
+try:
+    from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
+    oci_retry = retry(
+        retry=retry_if_exception(retryable_oci_error),
+        stop=stop_after_attempt(5),
+        wait=wait_exponential(multiplier=1, min=2, max=30),
+        reraise=True,
+    )
+
+except ImportError:
+    print("The tenacity module is required. Please install it with 'pip install tenacity'.")
+    oci_retry = ()
 
 
 SANITY: int = 0
+SANITY_BREAKPOINT: int = 20
+SANITY_SLEEP_SECS: int = 30
+SANITY_SLEEP_INCREMENT: int = 10
+
+SLEEP_DURATIONS: list[int] = [SANITY_SLEEP_SECS + (SANITY_SLEEP_INCREMENT * i) for i in range(SANITY_BREAKPOINT)]
+MAX_SLEEP_DURATION: int    = max(*SLEEP_DURATIONS)
+MAX_SLEEP_DURATION_LEN:int = len(str(MAX_SLEEP_DURATION))
 
 CHUNK_SIZE:int  = 1048576
 ANSI_ESCAPE_RE = re.compile(
@@ -93,6 +123,7 @@ def load_config(profile: str, tfvars_file: Path) -> dict:
         return load_terraform_auth(tfvars_file)
 
 
+@oci_retry
 def delete_matching_console_histories(
     compute: oci.core.ComputeClient,
     compartment_id: str,
@@ -117,6 +148,7 @@ def delete_matching_console_histories(
     return deleted
 
 
+@oci_retry
 def capture_history(compute: oci.core.ComputeClient, instance_id: str, display_name: str):
     details = oci.core.models.CaptureConsoleHistoryDetails(
         instance_id=instance_id,
@@ -126,6 +158,7 @@ def capture_history(compute: oci.core.ComputeClient, instance_id: str, display_n
     return response.data
 
 
+@oci_retry
 def wait_for_capture(compute: oci.core.ComputeClient, history_id: str, timeout: int) -> None:
     deadline = time.monotonic() + timeout
 
@@ -149,6 +182,7 @@ def text_value(value) -> str:
     return str(value)
 
 
+@oci_retry
 def download_history(compute: oci.core.ComputeClient, history_id: str) -> tuple[str, int]:
     chunks: list[str] = []
     offset = 0
@@ -181,16 +215,24 @@ def download_history(compute: oci.core.ComputeClient, history_id: str) -> tuple[
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Capture OCI console history and write it to a log file")
-    parser.add_argument("--state", default="terraform.tfstate", help="Terraform state file")
-    parser.add_argument("--tfvars", default="terraform.tfvars", help="Terraform OCI authentication values")
-    parser.add_argument("--profile", default="", help="OCI config profile name")
-    parser.add_argument("--output", default="", help="Output log file")
-    parser.add_argument("--history-id", default="", help="Use an existing console history OCID instead of creating one")
-    parser.add_argument("--timeout", type=int, default=300, help="Capture wait timeout in seconds")
+    parser.add_argument("--workspace", default="", help="Terraform Workspace",type=str)
+    parser.add_argument("--state", default="terraform.tfstate", help="Terraform state file",type=str)
+    parser.add_argument("--tfvars", default="terraform.tfvars", help="Terraform OCI authentication values",type=str)
+    parser.add_argument("--profile", default="", help="OCI config profile name",type=str)
+    parser.add_argument("--output", default="", help="Output log file",type=str)
+    parser.add_argument("--history-id", default="", help="Use an existing console history OCID instead of creating one",type=str)
+    parser.add_argument("--timeout", default=300, help="Capture wait timeout in seconds",type=int)
     parser.add_argument("--wait", action="store_true", help="keep retrying until cloud-init is complete")
     args = parser.parse_args()
 
-    state_file = Path(args.state).resolve()
+    thisDir=Path(__file__).parent
+    if args.workspace:
+        baseDir=thisDir.joinpath(*['terraform.tfstate.d', args.workspace])
+    else:
+        baseDir=thisDir
+    
+
+    state_file = baseDir.joinpath(args.state).resolve()
     state = load_state(state_file)
 
     instance_id = ""
@@ -203,13 +245,15 @@ def main() -> int:
     if not args.output:
         vm_resource = find_resource(state, "oci_core_instance", "compute_instance")
         vm_name = vm_resource.get("display_name") or "vm"
-        args.output = str(state_file.parent / "output" / vm_name / "console.log")
+        output_file = thisDir.joinpath("output", vm_name, "console.log")
+    else:
+        output_file = thisDir.joinpath(args.output)
 
-    output_file = Path(args.output).resolve()
+    output_file = output_file.resolve()
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
 
-    tfvars_file = (state_file.parent / args.tfvars).resolve()
+    tfvars_file = thisDir.joinpath(args.tfvars).resolve()
     config = load_config(args.profile, tfvars_file)
     oci.config.validate_config(config)
 
@@ -259,17 +303,21 @@ def main() -> int:
             ]
         cleanedText = "\n".join(cleanedLines)
 
-        weCanExit = False
+        weCanExit = not args.wait
 
-        ciTarget =  len([
-                        l for l in cleanedLines 
-                        if  "reached target" in l.lower()
-                          and "cloud-init.target" in l.lower()
-                          and " - cloud-init target." in l.lower()
-                    ]) > 0
+        ciTargetLine = next((
+            l for l in cleanedLines
+            if "cloud-init" in l.lower()
+            and "finished at" in l.lower()
+            and " up " in l.lower()
+            and l.lower().endswith("seconds")
+        ), None)
+        if ciTargetLine:
 
-        if ciTarget:
-            print("\nCloud-init target reached\n", file=sys.stdout)
+            ciDurationMatch = re.search(r"\bUp\s+(\d+(?:\.\d+)?)\s+seconds\s*$", ciTargetLine, re.IGNORECASE)
+            ciDuration = float(ciDurationMatch.group(1)) if ciDurationMatch else None
+
+            print(f"Cloud-init target reached in {ciDuration}s", file=sys.stdout)
             if args.wait:
                 weCanExit = True
 
@@ -305,22 +353,25 @@ def main() -> int:
             handle.write(cleanedText)
 
         # Delete this console history
-        compute.delete_console_history(history_id)
+        delete_console_history(compute, history_id)
 
         return weCanExit, None
 
     weCanExit, history_id = doTheHistory(history_id)
 
+    maxSanityLen = len(str(SANITY_BREAKPOINT))
     if args.wait:
         while not weCanExit:
             global SANITY
             SANITY += 1
-            if SANITY == 10:
-                print("Reached maximum wait attempts for cloud-init.", file=sys.stderr)
+            if SANITY == SANITY_BREAKPOINT:
+                print(f"Reached maximum wait attempts ({SANITY_BREAKPOINT}) for cloud-init.", file=sys.stderr)
                 break
             else:
-                print(f"Waiting for cloud-init to complete{'...'*SANITY}", file=sys.stdout)
-                time.sleep(30)  # Wait for 30 seconds before checking again
+                sanityStr = f"{SANITY:0>{maxSanityLen}}"
+                sleepDuration = SLEEP_DURATIONS[SANITY-1]
+                print(f"{sanityStr} : Waiting {sleepDuration:>{MAX_SLEEP_DURATION_LEN}}s for cloud-init to complete{'..'*SANITY}", file=sys.stdout)
+                time.sleep(sleepDuration)  # Wait before checking again
             weCanExit, history_id = doTheHistory(history_id)
     else:
         print(output_file)
@@ -339,9 +390,13 @@ def fixUpJSONException (theException):
     except json.JSONDecodeError:
         return str(theException)
 
+@oci_retry
+def delete_console_history(compute: oci.core.ComputeClient, history_id: str) -> None:
+    compute.delete_console_history(history_id)
+
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except Exception as exc:
-        print(fixUpJSONException(exc), file=sys.stderr)
-        raise SystemExit(1)
+    # try:
+    raise SystemExit(main())
+    # except Exception as exc:
+    #     print(fixUpJSONException(exc), file=sys.stderr)
+    #     raise SystemExit(1)

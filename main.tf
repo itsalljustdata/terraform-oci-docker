@@ -65,6 +65,8 @@ locals {
     ssh_localforwards_ipv6  = local.ssh_localforwards_ipv6
     ssh_localforwards_other = local.ssh_localforwards_other
   })
+  user_home_path = "/home/${local.vm.user}"
+  user_owner_string = "${local.vm.user}:${local.vm.user}"
 
   # ansible_deploy_key = (
   #   local.ansible.enabled &&
@@ -95,15 +97,15 @@ locals {
   #     content = templatefile("${path.module}/templates/ansible.config.tftpl", {
   #       ansibleHostName = local.ansible_repo_hostname_safe
   #     })
-  #     path        = "/home/${local.vm.user}/.ssh/config.d"
-  #     owner       = "${local.vm.user}:${local.vm.user}"
+  #     path        = "${local.user_home_path}/.ssh/config.d"
+  #     owner       = local.user_owner_string
   #     permissions = "0600"
   #     defer       = true
   #   }
   #   "ansible_deploy_key" = {
   #     content     = jsonencode(local.ansible_deploy_key)
-  #     path        = "/home/${local.vm.user}/.ssh"
-  #     owner       = "${local.vm.user}:${local.vm.user}"
+  #     path        = "${local.user_home_path}/.ssh"
+  #     owner       = local.user_owner_string
   #     permissions = "0600"
   #     defer       = true
   # } }
@@ -111,7 +113,7 @@ locals {
 
 
 
-  cloud_init_files = merge(
+  cloud_init_files_tmp = merge(
     {
       # "99-wireguard-forward.conf" = {
       #   content = templatefile("${path.module}/templates/99-wireguard-forward.conf.tftpl", {
@@ -146,23 +148,30 @@ locals {
       # }
       "config" = {
         content     = "Include './config.d/*'"
-        path        = "/etc/skel/.ssh"
+        path        = ["/etc/skel/.ssh","${local.user_home_path}/.ssh"]
         permissions = "0644"
-        defer       = false
+        owner       = ["root:root",local.user_owner_string]
+        defer       = [false,true]
+        comment     = "Include SSH config.d files"
       }
       ".config.dummy" = {
         content     = ""
-        path        = "/etc/skel/.ssh/config.d"
+        path        = ["/etc/skel/.ssh/config.d","${local.user_home_path}/.ssh"]
         permissions = "0644"
-        defer       = false
+        defer       = [false,true]
+        comment     = "dummy file for SSH (so folder config.d exists)"
       }
       ".bash_aliases" = {
         content     = templatefile("${path.module}/templates/.bash_aliases.tftpl", {
           aliases = local.aliases
         })
-        path        = "/etc/skel"
+        path        = [
+                      "/etc/skel",
+                       local.user_home_path
+                      ]
         permissions = "0644"
-        defer       = false
+        defer       = [false,true]
+        comment     = "bash aliases"
       }
       # "cloudflare-warp-setup.sh" = {
       #   content = templatefile("${path.module}/templates/cloudflare-warp-setup.sh.tftpl", {
@@ -172,6 +181,19 @@ locals {
       #   defer       = false
       #   runcmd_order = 70
       # }
+      "gitFetch.sh" = {
+        content = templatefile("${path.module}/templates/gitFetch.sh.tftpl", {
+          ansible           = local.ansible
+          ansible_repo_name = local.ansible_repo_name
+        })
+        permissions  = "0755"
+        path         = "${local.user_home_path}/cloud-init-playbooks"
+        owner        = local.user_owner_string
+        defer        = true
+        runcmd_order = -1000
+        runcmd_user  = local.vm.user
+        comment      = "Fetch Git repository (via ansible) for Ansible playbooks"
+      }
       "${local.ansible_repo_name}.sh" = {
         content = templatefile("${path.module}/templates/cloud-init-playbooks.sh.tftpl", {
           ansible           = local.ansible
@@ -179,23 +201,108 @@ locals {
           vm_user           = local.vm.user
         })
         permissions = "0755"
-        path        = "/home/${local.vm.user}/cloud-init-playbooks"
-        owner       = "${local.vm.user}:${local.vm.user}"
+        path        = "${local.user_home_path}/cloud-init-playbooks"
+        owner       = local.user_owner_string
         defer       = true
+        comment     = "Run cloud-init playbooks for ${local.ansible_repo_name}"
       }
       "${local.ansible_repo_name}.json" = {
         content = templatefile("${path.module}/templates/cloud-init-playbooks.json.tftpl", {
           ansible           = local.ansible
         })
         permissions = "0644"
-        path        = "/home/${local.vm.user}/cloud-init-playbooks/${local.ansible_repo_name}"
-        owner       = "${local.vm.user}:${local.vm.user}"
+        path        = "${local.user_home_path}/cloud-init-playbooks/${local.ansible_repo_name}"
+        owner       = local.user_owner_string
         defer       = true
+        comment     = "playbooks (in order) as defined for ${local.ansible_repo_name}"
       }
 
     },
     # local.ansible.enabled ? local.vm_ssh_config_files : {}
   )
+
+  file_defaults_exec = {
+    content      = ""
+    permissions  = "0755"
+    path         = "/usr/local/sbin"
+    owner        = "root:root"
+    defer        = false
+    runcmd_order = null
+    runcmd_user  = null
+    comment      = null
+  }
+
+  file_defaults_non_exec = {
+    content      = ""
+    permissions  = "0644"
+    path         = local.user_home_path
+    owner        = local.user_owner_string
+    defer        = true
+    runcmd_order = null
+    runcmd_user  = null
+    comment      = null
+  }
+
+  executable_suffixes = ["sh", "py", "ps1"]
+
+  executable_file_regex = format("\\.(%s)$", join("|", local.executable_suffixes))
+
+  cloud_init_file_is_executable = {
+    for name, file in local.cloud_init_files_tmp : name => can(regex(local.executable_file_regex, name))
+  }
+
+  cloud_init_files_tmp2 = {
+    for name, file in local.cloud_init_files_tmp : name => merge({name = name},merge(
+      local.cloud_init_file_is_executable[name] ? local.file_defaults_exec : local.file_defaults_non_exec,
+      file
+    ))
+  }
+
+  user_home_paths = flatten([
+    for p in [local.user_home_path] : [p, "${p}/"]
+  ])
+
+  # Explode out cloud init file paths and normalize attributes for each path
+  cloud_init_files_tmp3 = {
+    for name, file in local.cloud_init_files_tmp2 : name => merge(file, {
+      path = flatten([file.path])
+      defer = can(tolist(file.defer)) ? tolist(file.defer) : [
+        for fp in flatten([file.path]) : file.defer || startswith(fp, "/home")
+      ]
+      owner = can(tolist(file.owner)) ? tolist(file.owner) : [
+        for fp in flatten([file.path]) : anytrue([
+          for hp in local.user_home_paths : startswith(fp, hp)
+        ]) ? local.user_owner_string : file.owner
+      ]
+      permissions = can(tolist(file.permissions)) ? tolist(file.permissions) : [
+        for fp in flatten([file.path]) : file.permissions
+      ]
+      name = can(tolist(file.name)) ? tolist(file.name) : [
+        for fp in flatten([file.path]) : file.name
+      ]
+    })
+  }
+
+  cloud_init_files = {
+    for name, file in local.cloud_init_files_tmp3 : name => {
+      comment         = file.comment
+      runcmd_order    = file.runcmd_order
+      runcmd_user     = file.runcmd_user
+      runcmd_filepath = file.runcmd_order == null ? null : join("/", [file.path[0], file.name[0]])
+      content         = file.content
+      paths = [
+        for ix, fp in file.path : {
+          index       = ix
+          path        = fp
+          name        = file.name[ix]
+          filepath    = join("/", [fp, file.name[ix]])
+          permissions = file.permissions[ix]
+          owner       = file.owner[ix]
+          defer       = file.defer[ix]
+        }
+      ]
+    }
+  }
 
   runcmd_files = sort([
     for name, file in local.cloud_init_files :
@@ -230,6 +337,7 @@ locals {
     ansible_repo_name      = local.ansible_repo_name
     encode_files           = var.encode_files_in_cloud_init
     block_vols             = local.block_mounts
+    snaps                  = local.snaps
   })
 
   exclude_files = []
@@ -241,6 +349,8 @@ locals {
         content         = file.content
         filename        = "${path.module}/output/${local.this_vm_name}/${coalesce(try(file.name, null), name)}"
         file_permission = coalesce(try(file.permissions, null), "0755")
+        comment         = coalesce(try(file.comment, null), "")
+        
       }
       if trimspace(try(file.content, "")) != "" &&
       !contains(local.exclude_files, name)
@@ -474,7 +584,7 @@ resource "oci_core_subnet" "public_subnet" {
   dns_label         = local.dns.subnet_label
   route_table_id    = oci_core_default_route_table.default_route_table.id
   security_list_ids = [oci_core_default_security_list.security_list.id]
-  ipv6cidr_block = local.network.ipv6_enabled ? cidrsubnet(
+  ipv6cidr_block    = local.network.ipv6_enabled ? cidrsubnet(
     oci_core_vcn.stack_vcn.ipv6cidr_blocks[0],
     8,
     0
@@ -499,6 +609,7 @@ resource "oci_core_volume_attachment" "block_volume_attachments" {
   instance_id                       = oci_core_instance.compute_instance.id
   volume_id                         = each.value.ocid
   is_agent_auto_iscsi_login_enabled = true
+  is_shareable                      = coalesce(try(each.value.is_shareable, null), true)
 }
 
 data "oci_core_vnic_attachments" "vm_vnic_attachments" {
@@ -569,6 +680,7 @@ resource "oci_core_instance" "compute_instance" {
     source_type             = "image"
     source_id               = local.vm.image_ocid
     boot_volume_vpus_per_gb = 10
+    # boot_volume_size_in_gbs = 50
   }
 
   metadata = {

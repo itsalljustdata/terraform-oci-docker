@@ -5,7 +5,7 @@ param(
     [string]$Action = 'apply',
 
     [Parameter(ValueFromRemainingArguments = $true)]
-    [string[]]$TerraformArguments,
+    [string[]]$RemainingTerraformArguments,
 
     [switch]$Help
 )
@@ -17,7 +17,7 @@ Usage:
 
 Actions:
   apply    Run terraform apply -auto-approve -compact-warnings -replace=oci_core_instance.compute_instance
-  preserve  Run terraform apply -auto-approve -compact-warnings without replacing oci_core_instance.compute_instance
+  preserve Run terraform apply -auto-approve -compact-warnings without replacing oci_core_instance.compute_instance
   destroy  Run terraform apply -destroy -auto-approve
   output   Run terraform output for local_file.vm_output_files
 
@@ -35,6 +35,17 @@ $hostExecutable = if (Get-Command pwsh -ErrorAction SilentlyContinue) {
     'pwsh'
 } else {
     'powershell'
+}
+
+Push-Location $PSScriptRoot
+try {
+    $workspace = (terraform workspace show 2>$null).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($workspace)) {
+        $workspace = "default"
+    }
+}
+finally {
+    Pop-Location
 }
 
 Set-Location $PSScriptRoot
@@ -65,14 +76,39 @@ switch ($Action) {
     # }
 }
 
-if ($TerraformArguments.Count -gt 0) {
-    $terraformArguments += $TerraformArguments
+if ($RemainingTerraformArguments.Count -gt 0) {
+    $terraformArguments += $RemainingTerraformArguments
 }
+
+$dryRun = $false
+$terraformArguments = @($terraformArguments | Where-Object {
+    if ($_ -eq '--dry-run') {
+        $dryRun = $true
+        return $false
+    }
+    return $true
+})
 
 $terraformArguments = @($terraformArguments | Select-Object -Unique)
 
-$stdoutFile = "terraform$extraLogName.stdout.log"
-$stderrFile = "terraform$extraLogName.stderr.log"
+Write-Host "terraform " -ForegroundColor DarkYellow -NoNewline
+Write-Host "apply " -ForegroundColor Cyan -NoNewline
+Write-Host "$($terraformArguments -join ' ')" -ForegroundColor DarkRed
+
+if ($dryRun) {
+    Write-Host "Dry run mode enabled. Terraform command not executed." -ForegroundColor Yellow
+    exit 0
+}
+# else
+# {
+#     Write-Host "Executing terraform apply with arguments: $($terraformArguments -join ' ')" -ForegroundColor DarkYellow
+#     exit 1 # Just temporary for dry-run testing
+# }
+
+
+
+$stdoutFile = "terraform.$workspace.$extraLogName.stdout.log"
+$stderrFile = "terraform.$workspace.$extraLogName.stderr.log"
 
 if ( Test-Path $stdoutFile) {
     Remove-Item $stdoutFile -Force
@@ -81,9 +117,6 @@ if ( Test-Path $stderrFile) {
     Remove-Item $stderrFile -Force
 }
 
-Write-Host "terraform " -ForegroundColor DarkYellow -NoNewline
-Write-Host "apply " -ForegroundColor Cyan -NoNewline
-Write-Host "$($terraformArguments -join ' ')" -ForegroundColor DarkRed
 & terraform apply @terraformArguments 2>&1 |
     ForEach-Object {
         if ($_ -is [System.Management.Automation.ErrorRecord]) {
@@ -96,7 +129,7 @@ Write-Host "$($terraformArguments -join ' ')" -ForegroundColor DarkRed
 $terraformExit = $LASTEXITCODE
 
 if ($terraformExit -eq 0 -and $Action -in @('apply', 'preserve', 'output')) {
-    & (Join-Path $PSScriptRoot 'outputs.ps1')
+    & (Join-Path $PSScriptRoot 'outputs.ps1') $workspace
     # & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'outputs.ps1')
 }
 
@@ -104,4 +137,4 @@ if ($terraformExit -eq 0 -and $Action -eq 'destroy') {
     & $hostExecutable -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'tf_apply.ps1') apply
     $terraformExit = $LASTEXITCODE
 }
-exit $terraformExit 
+exit $terraformExit

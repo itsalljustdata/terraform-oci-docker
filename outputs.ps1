@@ -1,9 +1,32 @@
-$stateFile = Join-Path $PSScriptRoot "terraform.tfstate"
+Push-Location $PSScriptRoot
+try {
+    $workspace = (terraform workspace show 2>$null).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($workspace)) {
+        $workspace = "default"
+    }
+}
+finally {
+    Pop-Location
+}
+
+if ($args.Count -gt 0 -and $args[0] -ne $null) {
+    $argWorkspace = $args[0]
+    if ($argWorkspace -ne $workspace) {
+        $workspace = $argWorkspace
+    }
+}
+
+if ($workspace -eq "default") {
+    $stateFile = Join-Path $PSScriptRoot "terraform.tfstate"
+} else {
+    $stateFile = Join-Path $PSScriptRoot "terraform.tfstate.d/$workspace/terraform.tfstate"
+}
 
 if (-not (Test-Path -LiteralPath $stateFile)) {
-    Write-Error "Terraform state file not found: $stateFile"
+    Write-Error "Terraform state file not found for workspace '$workspace': $stateFile"
     exit 1
 }
+$ErrorActionPreference = "Stop"
 
 $state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
 
@@ -30,16 +53,22 @@ for ($i = 0; $i -lt $properties.Count; $i++) {
 
 }
 $lines += "}"
-
-$outputFile = Join-Path $PSScriptRoot "outputs.json"
+$outputFname = "outputs.$workspace.json"
+$outputFile = Join-Path $PSScriptRoot $outputFname
 $lines -join "`r`n" | Set-Content -LiteralPath $outputFile -Encoding utf8
 
+$outputLineEarly = "-- Outputs: "
+$outputLineLate = " --"
 
-write-host "--------------------------" -ForegroundColor Green
-write-host "--                      --" -ForegroundColor Green
-write-host "-- "-ForegroundColor Green -noNewLine
-write-host "outputs.json created" -ForegroundColor Yellow -noNewLine
-write-host " --"-ForegroundColor Green
-write-host "--                      --" -ForegroundColor Green
-write-host "--------------------------" -ForegroundColor Green
+$outputLineLen = $outputLineEarly.Length + $outputFname.Length + $outputLineLate.Length
+$allDashes = "-" * $outputLineLen
+$dashSpaces = "--" + " " * ($outputLineLen - 4) + "--"
+
+write-host $allDashes -ForegroundColor Green
+write-host $dashSpaces -ForegroundColor Green
+write-host $outputLineEarly -ForegroundColor Green -noNewLine
+write-host $outputFname -ForegroundColor Yellow -noNewLine
+write-host $outputLineLate -ForegroundColor Green
+write-host $dashSpaces -ForegroundColor Green
+write-host $allDashes -ForegroundColor Green
 

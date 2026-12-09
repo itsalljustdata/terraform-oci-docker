@@ -24,6 +24,12 @@ variable "locale" {
   default     = "en_AU.UTF-8"
 }
 
+variable "snaps" {
+  type        = list(string)
+  description = "List of snap commands to run on the VM."
+  default     = []
+}
+
 variable "ssh_localforwards" {
   type = list(object({
     remote_port = number
@@ -233,6 +239,7 @@ variable "storage" {
       fs_type       = string
       mount_options = list(string)
       format        = bool
+      is_shareable  = optional(bool)
     })))
   })
   description = "Logical grouping for OCI block volume attachments and mount configuration. Each entry must include the attached device path that the instance will mount."
@@ -469,6 +476,7 @@ locals {
   packages_wg = local.wireguard.enabled ? ["wireguard-tools", "iptables"] : []
 
   packages_defaults = [
+    "ansible-core",
     "apt-listchanges",
     "curl",
     "bind9-dnsutils",
@@ -486,8 +494,13 @@ locals {
     "vim-tiny",
     "wget"
   ]
+  snaps_defaults = [
+    "snap install yq"
+  ]
 
 
+  snaps = concat(local.snaps_defaults, coalesce(var.snaps, []))
+  
   ssh_localforwards_tmp = [
     for forward in try(var.ssh_localforwards, []) : merge(forward, {
       local_port = forward.local_port != null ? forward.local_port : forward.remote_port
@@ -824,7 +837,19 @@ locals {
   )
 
   ansible_repo_name = local.ansible.repository != null ? trimsuffix(
-    split("/", local.ansible.repository)[length(split("/", local.ansible.repository)) - 1],
+    split("/", (
+      can(regex("^[^@]+@[^:]+:(.+)$", local.ansible.repository))
+      ? regex("^[^@]+@[^:]+:(.+)$", local.ansible.repository)[0]
+      : can(regex("^.+://[^/]+/(.+)$", local.ansible.repository))
+        ? regex("^.+://[^/]+/(.+)$", local.ansible.repository)[0]
+        : local.ansible.repository
+    ))[length(split("/", (
+      can(regex("^[^@]+@[^:]+:(.+)$", local.ansible.repository))
+      ? regex("^[^@]+@[^:]+:(.+)$", local.ansible.repository)[0]
+      : can(regex("^.+://[^/]+/(.+)$", local.ansible.repository))
+        ? regex("^.+://[^/]+/(.+)$", local.ansible.repository)[0]
+        : local.ansible.repository
+    ))) - 1],
     ".git"
   ) : "ansible-repo"
 
@@ -938,13 +963,13 @@ locals {
     hostname_label   = local.this_vm_name
     primary_vnic     = "vnic-${local.this_vm_name}"
     vm_ip            = "${local.this_vm_name}-public-ip"
-    internet_gateway = "net-gw-${local.stack_name}"
-    nat_gateway      = "net-nat-${local.stack_name}"
+    internet_gateway = "net-gw-${local.this_vcn_name}"
+    nat_gateway      = "net-nat-${local.this_vcn_name}"
     nat_gateway_ip   = "${local.this_vcn_name}-nat-gw-ip"
     nlb              = local.this_lb_name
     nlb_ip           = "${local.this_lb_name}-public-ip"
-    listener         = "${local.this_lb_name}-listener-ssh"
-    backend_set      = "${local.this_lb_name}-backend-set-ssh"
+    listener         = "${local.this_lb_name}-${local.this_vm_name}-listener-ssh"
+    backend_set      = "${local.this_lb_name}-${local.this_vm_name}-backend-set-ssh"
     vcn              = local.this_vcn_name
     subnet           = "${local.this_vcn_name}-subnet"
     dhcp_options     = "${local.this_vcn_name}-dhcp"
@@ -973,6 +998,10 @@ locals {
 
   # block_vol_fields = ["display_name","size_in_gbs","size_in_mbs"]
 
+  block_vol_defaults = {
+    is_shareable  = true
+  }
+
   block_mount_volumes = {
     for ocid, volume in data.oci_core_volume.block_mount_volumes :
     ocid => volume
@@ -980,7 +1009,7 @@ locals {
 
   block_mounts = [
     for mount in local.storage.block_vol_mounts :
-    merge(mount, local.block_mount_volumes[mount.ocid])
+    merge(local.block_vol_defaults, mount, local.block_mount_volumes[mount.ocid])
   ]
   # block_mount_volume_names = {
   #   for ocid, volume in local.block_mount_volumes :

@@ -1,0 +1,37 @@
+%{ if ansible.enabled ~}
+#!/bin/bash
+set -e
+
+thisDir=$(realpath `dirname $${0}`)
+
+fetchScript="$${thisDir}/git-fetch.sh"
+
+curl -s -o "$${fetchScript}" \
+ https://raw.githubusercontent.com/itsalljustdata/ansible-playbooks/refs/heads/main/git-fetch.sh
+
+chmod +x "$${fetchScript}"
+
+echo "$${fetchScript} : fetching git-fetch.sh script"
+ls -l "$${fetchScript}"
+
+jsonFile="$${thisDir}/${ansible_repo_name}/git-fetch.yml.json"
+
+python3 << EOF
+import json
+from pathlib import Path
+jsonFilePath = Path("$${jsonFile}")
+
+data = dict (
+        repourl = "${ansible.repository}",
+        branch = "${ansible.branch}",
+        basefolder = "$${thisDir}",
+        folderpost = 'git',
+        )
+
+jsonFilePath.write_text(json.dumps(data, indent=2))
+EOF
+
+## [--branch <branch>] [--json <file>]
+$${fetchScript} --branch ${ansible.branch} --json "$${jsonFile}"
+
+%{ endif ~}

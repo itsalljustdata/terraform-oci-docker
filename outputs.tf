@@ -22,6 +22,11 @@ output "packages" {
   description = "Installed package information."
 }
 
+output "snaps" {
+  value       = local.snaps
+  description = "Installed snap package information."
+}
+
 output "oci" {
   value = merge(
     { for key, value in local.oci : key => value if !contains(local.sensitive_output_keys, lower(key)) },

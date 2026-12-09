@@ -55,6 +55,13 @@ packages:
   - ${pkg}
 %{ endfor ~}
 %{ endif ~}
+%{ if length(snaps) > 0 ~}
+snap:
+  commands:
+%{ for snap in snaps ~}
+    - ${snap}
+%{ endfor ~}
+%{ endif ~}
 #
 # User configuration
 #
@@ -91,45 +98,10 @@ chpasswd:
       password: ${vm_password == "" ? vm_password_hash : vm_password}
 %{ endif ~}
 %{ endfor ~}
-%{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
-#
-# Ansible configuration
-#
-ansible:
-  package_name: ansible-core
-  install_method: distro
-  run_user: ${vm_user}
-  setup_controller:
-    repositories:
-      - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}/git
-        source: ${ansible.repository}
-        version: ${ansible.branch}
-%{ else ~}
-#
-# No Ansible configuration
-#
-%{ endif ~}
 #
 # Writing cloud init files
 #
 write_files:
-%{ if contains(packages, "fastfetch")~}
-  - path: /etc/update-motd.d/10-fastfetch
-    permissions: '0755'
-    owner: root:root
-    defer: false
-    content: |
-      #!/bin/sh
-      [ -r /etc/lsb-release ] && . /etc/lsb-release
-
-      if [ -z "$DISTRIB_DESCRIPTION" ] && [ -x /usr/bin/lsb_release ]; then
-              # Fall back to using the very slow lsb_release
-              DISTRIB_DESCRIPTION=$(lsb_release -s -d)
-      fi
-      if command -v fastfetch >/dev/null 2>&1; then
-        fastfetch
-      fi
-%{ endif ~}
 %{ if ansible.enabled ~}
 %{ if length(ansible.playbooks) == 0 ~}
   # No Ansible playbooks specified
@@ -159,10 +131,17 @@ write_files:
   # To hide file content, set encode_files = true
 %{ endif ~}
 %{ for name, file in cloud_init_files ~}
-  - path: ${coalesce(try(file.path, null), "/usr/local/sbin")}/${coalesce(try(file.name, null), name)}
-    permissions: '${coalesce(try(file.permissions, null), "0755")}'
-    owner: ${coalesce(try(file.owner, null), "root:root")}
-    defer: ${coalesce(try(file.defer, null), false)}
+%{ if file.comment != null }
+    # ${replace(trimspace(file.comment), "\n", "\n    # ")}
+%{ endif ~}
+%{ if length(file.paths) > 1 ~}
+    # Multiple (${length(file.paths)}) paths specified for this file
+%{ endif ~}
+%{ for path in file.paths ~}
+  - path: ${path.filepath}
+    permissions: '${path.permissions}'
+    owner: ${path.owner}
+    defer: ${path.defer}
 %{ if encode_files ~}
     encoding: b64 # ASCII Content Length (bytes): ${length(file.content)}
     content: ${base64encode(file.content)}
@@ -171,15 +150,55 @@ write_files:
       ${replace(trimspace(file.content), "\n", "\n      ")}
 %{ endif ~}
 %{ endfor ~}
+%{ endfor ~}
 %{ endif ~}
 #
 # Run commands
 #
 runcmd:
-  - find /etc/skel/.ssh -type f -size 0 -print -delete
-  - find /etc/update-motd.d/ -type f -not -name "10-fastfetch" -delete
+  - while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 5; done
+%{ if length(snaps) > 0 ~}
+  - snap wait system seed.loaded
+%{ endif ~}
+%{ for theApp in ["ansible-playbook", "yq"] ~}
+  - |
+    found=false
+    for attempt in $(seq 1 18); do
+      if command -v ${theApp} >/dev/null 2>&1; then
+        found=true
+        break
+      fi
+      sleep 10
+    done
+    if [ "$found" != "true" ]; then
+      echo "${theApp} did not become available" >&2
+      exit 1
+    fi
+%{ endfor ~}
+%{ if length(runcmd_files) > 0 ~}
+  # Run runcmd files (runcmd_order < 0)
+%{ for name in runcmd_files ~}
+%{ if cloud_init_files[name].runcmd_order < 0 ~}
+%{ if cloud_init_files[name].comment != null ~}
+  # ${replace(trimspace(cloud_init_files[name].comment), "\n", "\n  # ")}
+%{ endif ~}
+%{ if length(cloud_init_files[name].content) > 0 ~}
+%{ if try(cloud_init_files[name].runcmd_user, null) != null ~}
+  - runuser -u "${cloud_init_files[name].runcmd_user}"
+    -- /bin/bash
+    "${cloud_init_files[name].runcmd_filepath}"
+%{ else ~}
+  - bash "${cloud_init_files[name].runcmd_filepath}"
+%{ endif ~}
+%{ else ~}
+  # Skipping runcmd file ${name} as it has no content
+%{ endif ~}
+%{ endif ~}
+  # End of runcmd files (runcmd_order < 0)
+%{ endfor ~}
+%{ endif ~}
+  - find /etc/update-motd.d/ -type f -delete
   - systemctl daemon-reload
-  - runuser -u ${vm_user} -- /bin/bash -c "mkdir -p /home/${vm_user}/.ssh/config.d"
   - find "/home/${vm_user}" \( -type f -o -type d \) -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
 %{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
   #
@@ -207,9 +226,22 @@ runcmd:
   # No Ansible playbooks to run
 %{ endif ~}
 %{ if length(runcmd_files) > 0 ~}
-  # Run runcmd files
+  # Run runcmd files (runcmd_order >= 0)
 %{ for name in runcmd_files ~}
-  - bash /usr/local/sbin/${coalesce(try(cloud_init_files[name].name, null), name)}
+%{ if cloud_init_files[name].runcmd_order >= 0 ~}
+%{ if cloud_init_files[name].comment != null ~}
+  # ${replace(trimspace(cloud_init_files[name].comment), "\n", "\n  # ")}
+%{ endif ~}
+%{ if length(cloud_init_files[name].content) > 0 ~}
+%{ if try(cloud_init_files[name].runcmd_user, null) != null ~}
+  - runuser -u "${cloud_init_files[name].runcmd_user}"
+    -- /bin/bash
+    "${cloud_init_files[name].runcmd_filepath}"
+%{ else ~}
+  - bash "${cloud_init_files[name].runcmd_filepath}"
+%{ endif ~}
+%{ endif ~}
+%{ endif ~}
 %{ endfor ~}
 %{ else ~}
   # No runcmd files to run
