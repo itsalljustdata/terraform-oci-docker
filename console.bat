@@ -37,15 +37,15 @@ if "%ParamWorkspaceName%"=="" (
     echo Terraform workspace '%ParamWorkspaceName%' is not in the workspace list: %TerraformWorkspaces%
     exit /b 1
     )
-    if "%TerraformWorkspace%" NEQ "%ParamWorkspaceName%" (
-        echo Switching Terraform workspace from '%TerraformWorkspace%' to '%ParamWorkspaceName%'...
-        terraform workspace select "%ParamWorkspaceName%"
-    )
+    @REM if "%TerraformWorkspace%" NEQ "%ParamWorkspaceName%" (
+    @REM     echo Switching Terraform workspace from '%TerraformWorkspace%' to '%ParamWorkspaceName%'...
+    @REM     terraform workspace select "%ParamWorkspaceName%"
+    @REM )
 )
 
 rem for /f "usebackq delims=" %%w in (`terraform workspace show`) do set "TerraformWorkspace=%%w"
 
-set "TheArgs=--workspace !TerraformWorkspace!"
+set "TheArgs=--workspace !ParamWorkspaceName!"
 :collect_remaining
 if not "%~1"=="" (
     set "TheArgs=!TheArgs! %~1"
