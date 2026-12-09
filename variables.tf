@@ -495,7 +495,6 @@ locals {
     "wget"
   ]
   snaps_defaults = [
-    "snap install yq"
   ]
 
 

@@ -160,21 +160,8 @@ runcmd:
 %{ if length(snaps) > 0 ~}
   - snap wait system seed.loaded
 %{ endif ~}
-%{ for theApp in ["ansible-playbook", "yq"] ~}
-  - |
-    found=false
-    for attempt in $(seq 1 18); do
-      if command -v ${theApp} >/dev/null 2>&1; then
-        found=true
-        break
-      fi
-      sleep 10
-    done
-    if [ "$found" != "true" ]; then
-      echo "${theApp} did not become available" >&2
-      exit 1
-    fi
-%{ endfor ~}
+  # Install yq if not already installed
+  - curl -s https://github.com/itsalljustdata/ansible-playbooks/raw/refs/heads/main/scripts/install_yq.sh | bash
 %{ if length(runcmd_files) > 0 ~}
   # Run runcmd files (runcmd_order < 0)
 %{ for name in runcmd_files ~}
