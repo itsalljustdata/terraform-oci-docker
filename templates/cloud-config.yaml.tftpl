@@ -161,7 +161,7 @@ runcmd:
   - snap wait system seed.loaded
 %{ endif ~}
   # Install yq if not already installed
-  - curl -s https://github.com/itsalljustdata/ansible-playbooks/raw/refs/heads/main/scripts/install_yq.sh | bash
+  - set -e; curl --silent --show-error --location --fail "https://github.com/itsalljustdata/ansible-playbooks/raw/refs/heads/main/scripts/install_yq.sh" | bash
 %{ if length(runcmd_files) > 0 ~}
   # Run runcmd files (runcmd_order < 0)
 %{ for name in runcmd_files ~}

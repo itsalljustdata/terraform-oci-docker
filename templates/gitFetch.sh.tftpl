@@ -6,8 +6,9 @@ thisDir=$(realpath `dirname $${0}`)
 
 fetchScript="$${thisDir}/git-fetch.sh"
 
-curl -s -o "$${fetchScript}" \
- https://raw.githubusercontent.com/itsalljustdata/ansible-playbooks/refs/heads/main/git-fetch.sh
+curl --silent --follow \
+ --output "$${fetchScript}" \
+ https://github.com/itsalljustdata/ansible-playbooks/raw/refs/heads/main/scripts/git-fetch.sh
 
 chmod +x "$${fetchScript}"
 
