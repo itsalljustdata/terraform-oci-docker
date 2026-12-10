@@ -8,6 +8,7 @@ set -o pipefail
 %{ else ~}
 
 restrict=""
+start_with=false
 
 paramDir="/home/${vm_user}/cloud-init-playbooks"
 cd "$${paramDir}"
@@ -28,7 +29,7 @@ while [ "$${#}" -gt 0 ]; do
         echo "ERROR: --restrict/-r requires a value."
         exit 2
       fi
-      if [ ! -z "$${start_with}" ]; then
+      if [ "$${start_with}" = true ]; then
         echo "[ERROR] --restrict/-r cannot be used together with --start-with/-s."
         exit 2
       fi
@@ -152,10 +153,10 @@ function run_playbook {
     fi
     rm -f "$${playbookLog}" "$${playbookLogErr}"
     local start_line="INFO: $${playbook_index} : $${playbook_name} : Started"
-    if [ ! -z "$${start_with}" ]; then
+    if [ "$${start_with}" = true ]; then
       start_line+=" : processing all remaining playbooks"
-      unset restrict
-      unset start_with
+      restrict=""
+      start_with=false
     fi
     echo start_line | tee "$${playbookLog}"
     ansible-playbook "$${git_dir}/$${playbook_name}" \
