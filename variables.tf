@@ -173,6 +173,7 @@ variable "vm" {
     password_hash = optional(string)
     timezone      = optional(string)
     image_ocid    = optional(string)
+    vcn_ocid      = optional(string)
     shape         = optional(string)
     shape_config = optional(object({
       ocpus         = number
@@ -621,6 +622,7 @@ locals {
     password_hash = ""
     timezone      = "Australia/Sydney"
     image_ocid    = ""
+    vnc_ocid      = ""  
     shape         = "VM.Standard.A1.Flex"
     shape_config = {
       ocpus         = 2

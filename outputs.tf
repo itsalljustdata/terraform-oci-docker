@@ -35,6 +35,14 @@ output "oci" {
   description = "OCI settings with credential values redacted."
 }
 
+output "user_data_lengths" {
+  value       = {
+                ascii       = length(local.cloud_init_rendered),
+                base64_gzip = length(base64gzip(local.cloud_init_rendered))
+                }
+  description = "Length of the cloud-init user data."
+}
+
 output "stack" {
   value       = local.stack
   description = "Logical stack naming and DNS settings."
