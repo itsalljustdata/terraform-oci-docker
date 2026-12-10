@@ -1019,7 +1019,7 @@ locals {
   resource_names = {
     compartment      = "cmp-${local.stack.prefix}"
     vm_instance      = local.this_vm_name
-    hostname_label   = local.this_vm_name
+    hostname_label   = null
     primary_vnic     = "vnic-${local.this_vm_name}"
     vm_ip            = "${local.this_vm_name}-public-ip"
     internet_gateway = "net-gw-${local.this_vcn_name}"
