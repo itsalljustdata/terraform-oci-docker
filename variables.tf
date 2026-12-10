@@ -720,6 +720,21 @@ locals {
 
   ansible_default_playbooks = [
     {
+      name = "prettify-json-folder.yml"
+      vars = [
+        { key = "json_folder",
+          value = "/home/${local.vm.user}/cloud-init-playbooks"
+        },
+        { key = "recurse", value = true }
+      ]
+      run_order = 0
+    },
+    {
+      name = "install-oci-cli.yml"
+      vars      = []
+      run_order = 5
+    },
+    {
       name = "ssh-firewall-ufw.yml"
       vars = local.ssh.public_port == 22 ? [] : [
         { key = "extra_ssh_port", value = local.ssh.public_port }
@@ -736,7 +751,7 @@ locals {
       vars = [
         { key = "mount_point", value = local.block_mounts[0].path }
       ]
-      run_order = 25
+      run_order = 21
     },
     {
       name      = "zsh.yml"
@@ -759,16 +774,6 @@ locals {
         { key = "vm_username", value = local.vm.user }
       ]
       run_order = 50
-    },
-    {
-      name = "prettify-json-folder.yml"
-      vars = [
-        { key = "json_folder",
-          value = "/home/${local.vm.user}/cloud-init-playbooks"
-        },
-        { key = "recurse", value = true }
-      ]
-      run_order = 60
     }
     # {
     #   name = "prettify-json-folders.yml"

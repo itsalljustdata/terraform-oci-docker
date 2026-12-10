@@ -28,6 +28,24 @@ while [ "$${#}" -gt 0 ]; do
         echo "ERROR: --restrict/-r requires a value."
         exit 2
       fi
+      if [ ! -z "$${start_with}" ]; then
+        echo "[ERROR] --restrict/-r cannot be used together with --start-with/-s."
+        exit 2
+      fi
+      restrict="$${2}"
+
+      shift 2
+      ;;
+    --start-with|-s)
+      if [ "$${#}" -lt 2 ] || [ -z "$${2:-}" ]; then
+        echo "ERROR: --start-with/-s requires a value."
+        exit 2
+      fi
+      if [ ! -z "$${restrict}" ]; then
+        echo "[ERROR] --start-with/-s cannot be used together with --restrict/-r."
+        exit 2
+      fi
+      start_with=true
       restrict="$${2}"
       shift 2
       ;;
@@ -133,7 +151,13 @@ function run_playbook {
       echo "{}" > "$${playbookJSON}"
     fi
     rm -f "$${playbookLog}" "$${playbookLogErr}"
-    echo "INFO: $${playbook_index} : $${playbook_name} : Started" | tee "$${playbookLog}"
+    local start_line="INFO: $${playbook_index} : $${playbook_name} : Started"
+    if [ ! -z "$${start_with}" ]; then
+      start_line+=" : processing all remaining playbooks"
+      unset restrict
+      unset start_with
+    fi
+    echo start_line | tee "$${playbookLog}"
     ansible-playbook "$${git_dir}/$${playbook_name}" \
       -e @"$${playbookJSON}" \
       2> >(tee -a "$${playbookLogErr}" >&2) \

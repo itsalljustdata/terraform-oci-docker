@@ -106,10 +106,11 @@ fi
 
 theService=$(systemd-escape --path --suffix=automount $${ocfs2_mount_path})
 
-systemctl is-active --quiet "$${theService}" 2>/dev/null
-if [ $? -ne 0 ]; then
+status=$(systemctl is-active "$${theService}" 2>/dev/null || true)
+echo "$${theService} status=$status"
+if [ "$status" != "active" ]; then
   systemctl daemon-reload
   systemctl restart "$${theService}"
 fi
-systemctl status "$${theService}"
+systemctl status "$${theService}" || true
 exit `systemctl is-active --quiet "$${theService}" 2>/dev/null`

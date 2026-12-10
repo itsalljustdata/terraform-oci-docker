@@ -63,3 +63,5 @@ output/*
 *.txt
 *.log
 __pycache__
+
+*.code-workspace
