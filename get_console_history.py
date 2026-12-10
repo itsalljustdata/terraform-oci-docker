@@ -377,7 +377,7 @@ def main() -> int:
             else:
                 sanityStr = f"{SANITY:0>{maxSanityLen}}"
                 sleepDuration = SLEEP_DURATIONS[SANITY-1]
-                print(f"{sanityStr} : Waiting {sleepDuration:>{MAX_SLEEP_DURATION_LEN}}s for cloud-init to complete{'..'*SANITY}", file=sys.stdout)
+                print(f"{sanityStr} : {datetime.now().strftime('%H:%M:%S')} : Waiting {sleepDuration:>{MAX_SLEEP_DURATION_LEN}}s for cloud-init to complete{'..'*SANITY}", file=sys.stdout)
                 time.sleep(sleepDuration)  # Wait before checking again
             weCanExit, history_id = doTheHistory(history_id)
     else:
