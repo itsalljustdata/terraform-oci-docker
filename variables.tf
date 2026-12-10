@@ -639,7 +639,7 @@ locals {
       name = local.mount_block_vols_playbook_name
       vars = [{
         key   = "mountpoints"
-        value = [for mount in local.storage.block_vol_mount_mounts : mount.path]
+        value = [for mount in local.storage.block_vol_mounts : mount.path]
       }]
       run_order = 0
     }
