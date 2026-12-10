@@ -402,41 +402,35 @@ locals {
 ## ==========================================
 
 resource "oci_core_vcn" "stack_vcn" {
+  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+
   cidr_blocks    = local.network.vcn_cidr_blocks
   compartment_id = local.compartment_id
   display_name   = local.resource_names.vcn
   dns_label      = local.dns.vcn_label
   is_ipv6enabled = local.network.ipv6_enabled
-  defined_tags = {
-    "git.commit"     = local.git.commit
-    "git.remote_url" = local.git.remote_url
-    "git.source"     = local.git.source
-    "git.is_dirty"   = local.git.is_dirty
-  }
 }
 
 resource "oci_core_internet_gateway" "internet_gateway" {
+  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+
   compartment_id = local.compartment_id
-  vcn_id         = oci_core_vcn.stack_vcn.id
+  vcn_id         = oci_core_vcn.stack_vcn[0].id
   display_name   = local.resource_names.internet_gateway
   enabled        = true
-  defined_tags = {
-    "git.commit"     = local.git.commit
-    "git.remote_url" = local.git.remote_url
-    "git.source"     = local.git.source
-    "git.is_dirty"   = local.git.is_dirty
-  }
 }
 
 resource "oci_core_default_route_table" "default_route_table" {
+  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+
   compartment_id             = local.compartment_id
-  manage_default_resource_id = oci_core_vcn.stack_vcn.default_route_table_id
+  manage_default_resource_id = oci_core_vcn.stack_vcn[0].default_route_table_id
   display_name               = local.resource_names.route_table
 
   route_rules {
     destination       = "0.0.0.0/0"
     destination_type  = "CIDR_BLOCK"
-    network_entity_id = oci_core_internet_gateway.internet_gateway.id
+    network_entity_id = oci_core_internet_gateway.internet_gateway[0].id
     route_type        = "STATIC"
   }
 
@@ -445,15 +439,17 @@ resource "oci_core_default_route_table" "default_route_table" {
     content {
       destination       = "::/0"
       destination_type  = "CIDR_BLOCK"
-      network_entity_id = oci_core_internet_gateway.internet_gateway.id
+      network_entity_id = oci_core_internet_gateway.internet_gateway[0].id
       route_type        = "STATIC"
     }
   }
 }
 
 resource "oci_core_default_dhcp_options" "default_dhcp" {
+  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+
   compartment_id             = local.compartment_id
-  manage_default_resource_id = oci_core_vcn.stack_vcn.default_dhcp_options_id
+  manage_default_resource_id = oci_core_vcn.stack_vcn[0].default_dhcp_options_id
   display_name               = local.resource_names.dhcp_options
   domain_name_type           = "CUSTOM_DOMAIN"
 
@@ -473,8 +469,10 @@ resource "oci_core_default_dhcp_options" "default_dhcp" {
 ## ==========================================
 
 resource "oci_core_default_security_list" "security_list" {
+  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+
   compartment_id             = local.compartment_id
-  manage_default_resource_id = oci_core_vcn.stack_vcn.default_security_list_id
+  manage_default_resource_id = oci_core_vcn.stack_vcn[0].default_security_list_id
   display_name               = local.resource_names.security_list
 
   egress_security_rules {
@@ -587,24 +585,18 @@ resource "oci_core_default_security_list" "security_list" {
 }
 
 resource "oci_core_subnet" "public_subnet" {
+  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+
   cidr_block        = local.network.subnet_cidr_block
   compartment_id    = local.compartment_id
-  vcn_id            = oci_core_vcn.stack_vcn.id
-  display_name      = local.resource_names.subnet
-  dns_label         = local.dns.subnet_label
-  route_table_id    = oci_core_default_route_table.default_route_table.id
-  security_list_ids = [oci_core_default_security_list.security_list.id]
+  vcn_id            = oci_core_vcn.stack_vcn[0].id
+  route_table_id    = oci_core_default_route_table.default_route_table[0].id
+  security_list_ids = [oci_core_default_security_list.security_list[0].id]
   ipv6cidr_block    = local.network.ipv6_enabled ? cidrsubnet(
-    oci_core_vcn.stack_vcn.ipv6cidr_blocks[0],
+    oci_core_vcn.stack_vcn[0].ipv6cidr_blocks[0],
     8,
     0
   ) : null
-  defined_tags = {
-    "git.commit"     = local.git.commit
-    "git.remote_url" = local.git.remote_url
-    "git.source"     = local.git.source
-    "git.is_dirty"   = local.git.is_dirty
-  }
 }
 
 data "oci_core_volume" "block_mount_volumes" {
@@ -640,12 +632,6 @@ resource "oci_core_public_ip" "vm_reserved_ip" {
   lifetime       = "RESERVED"
   private_ip_id  = data.oci_core_private_ips.vm_private_ip[0].private_ips[0].id
 
-  defined_tags = {
-    "git.commit"     = local.git.commit
-    "git.remote_url" = local.git.remote_url
-    "git.source"     = local.git.source
-    "git.is_dirty"   = local.git.is_dirty
-  }
 }
 
 ## ==========================================
@@ -673,7 +659,7 @@ resource "oci_core_instance" "compute_instance" {
     private_ip             = trimspace(local.vm.private_ip) != "" ? trimspace(local.vm.private_ip) : null
     display_name           = local.resource_names.primary_vnic
     hostname_label         = local.resource_names.hostname_label
-    subnet_id              = oci_core_subnet.public_subnet.id
+    subnet_id              = local.public_subnet_id
     skip_source_dest_check = true
   }
 
@@ -828,11 +814,29 @@ resource "oci_logging_log" "subnet_access" {
   configuration {
     source {
       category    = "all"
-      resource    = oci_core_subnet.public_subnet.id
+      resource    = local.public_subnet_id
       service     = "flowlogs"
       source_type = "OCISERVICE"
     }
   }
 
   retention_duration = 30
+}
+
+data "oci_core_subnets" "existing_subnets" {
+  count          = trimspace(coalesce(local.vm.vcn_ocid, "")) != "" ? 1 : 0
+  compartment_id = local.compartment_id
+  vcn_id         = trimspace(local.vm.vcn_ocid)
+
+  filter {
+    name   = "cidr_block"
+    values = [local.network.subnet_cidr_block]
+  }
+}
+
+locals {
+  public_subnet_id = trimspace(coalesce(local.vm.vcn_ocid, "")) != "" ? try(
+    data.oci_core_subnets.existing_subnets[0].subnets[0].id,
+    ""
+  ) : try(oci_core_subnet.public_subnet[0].id, "")
 }

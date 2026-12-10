@@ -622,7 +622,7 @@ locals {
     password_hash = ""
     timezone      = "Australia/Sydney"
     image_ocid    = ""
-    vnc_ocid      = ""  
+    vcn_ocid      = null
     shape         = "VM.Standard.A1.Flex"
     shape_config = {
       ocpus         = 2
