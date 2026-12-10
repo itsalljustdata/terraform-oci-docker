@@ -1,0 +1,115 @@
+#!/bin/bash
+set -euo pipefail
+
+ocfs2_paths=(
+%{ for mount in block_vol_mounts ~}
+%{ if trimspace(mount.fs_type) == "ocfs2" ~}
+  "${mount.path}"
+%{ endif ~}
+%{ endfor ~}
+)
+
+if [ "$${#ocfs2_paths[@]}" -eq 0 ]; then
+  echo "[INFO] : No OCFS2 block volumes configured"
+  exit 0
+fi
+
+ocfs2_cluster_names=(
+%{ for mount in block_vol_mounts ~}
+%{ if trimspace(mount.fs_type) == "ocfs2" ~}
+  "${coalesce(try(mount.ocfs2.cluster_name, null), "docker")}"
+%{ endif ~}
+%{ endfor ~}
+)
+
+ocfs2_peer_specs=(
+%{ for mount in block_vol_mounts ~}
+%{ if trimspace(mount.fs_type) == "ocfs2" ~}
+%{ for peer in coalesce(try(mount.ocfs2.cluster_peers, null), []) ~}
+  "${peer.name}:${peer.ip}"
+%{ endfor ~}
+%{ endif ~}
+%{ endfor ~}
+)
+
+ocfs2_mount_path="$${ocfs2_paths[0]}"
+cluster_name="$${ocfs2_cluster_names[0]}"
+
+if ! command -v o2cb >/dev/null 2>&1; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y ocfs2-tools
+    modprobe ocfs2 || true
+fi
+
+mkdir -p /etc/ocfs2
+
+peers=("$${ocfs2_peer_specs[@]}")
+node_count=$${#peers[@]}
+
+cat > /etc/ocfs2/cluster.conf <<EOF
+cluster:
+    name = $cluster_name
+    heartbeat_mode = local
+    node_count = $node_count
+EOF
+
+index=0
+for peer in "$${peers[@]}"; do
+  peer_name="$${peer%%:*}"
+  peer_ip="$${peer#*:}"
+  cat >> /etc/ocfs2/cluster.conf <<EOF
+
+node:
+    cluster = $cluster_name
+    ip_address = $peer_ip
+    ip_port = 7777
+    number = $index
+    name = $peer_name
+EOF
+  index=$((index + 1))
+done
+
+if [ -f /etc/default/o2cb ]; then
+  sed -i 's/^O2CB_ENABLED=.*/O2CB_ENABLED=true/' /etc/default/o2cb
+  if grep -q '^O2CB_BOOTCLUSTER=' /etc/default/o2cb; then
+    sed -i "s/^O2CB_BOOTCLUSTER=.*/O2CB_BOOTCLUSTER=$cluster_name/" /etc/default/o2cb
+  else
+    echo "O2CB_BOOTCLUSTER=$cluster_name" >> /etc/default/o2cb
+  fi
+else
+  cat > /etc/default/o2cb <<EOF
+O2CB_ENABLED=true
+O2CB_BOOTCLUSTER=$cluster_name
+EOF
+fi
+
+systemctl daemon-reload
+systemctl enable o2cb
+systemctl restart o2cb
+
+cameOnline=false
+for attempt in $(seq 1 30); do
+  if o2cb cluster-status "$cluster_name" >/dev/null 2>&1; then
+    echo "[INFO] : OCFS2 cluster $cluster_name is online"
+    echo "[INFO] : OCFS2 mount path $ocfs2_mount_path"
+    cameOnline=true
+    break
+  fi
+  sleep 2
+done
+
+if [ "$cameOnline" = false ]; then
+  echo "[ERROR] : OCFS2 cluster $cluster_name did not become online" >&2
+  exit 1
+fi
+
+theService=$(systemd-escape --path --suffix=automount $${ocfs2_mount_path})
+
+systemctl is-active --quiet "$${theService}" 2>/dev/null
+if [ $? -ne 0 ]; then
+  systemctl daemon-reload
+  systemctl restart "$${theService}"
+fi
+systemctl status "$${theService}"
+exit `systemctl is-active --quiet "$${theService}" 2>/dev/null`

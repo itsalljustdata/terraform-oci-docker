@@ -1,3 +1,10 @@
+variable "instances" {
+  type = map(object({
+    private_ip = optional(string)
+  }))
+  description = "Map of instance names to their private IP addresses."
+}
+
 variable "encode_files_in_cloud_init" {
   type        = bool
   description = "Enable or disable writing b64 encoded files within cloud-init."
@@ -240,9 +247,34 @@ variable "storage" {
       mount_options = list(string)
       format        = bool
       is_shareable  = optional(bool)
+      ocfs2 = optional(object({
+        cluster_name  = string
+        cluster_peers = optional(list(object({
+          name   = string
+          ip = string
+        })))
+      }))
     })))
   })
   description = "Logical grouping for OCI block volume attachments and mount configuration. Each entry must include the attached device path that the instance will mount."
+
+  validation {
+    condition = alltrue([
+      for mount in coalesce(var.storage.block_vol_mounts, []) :
+      (trimspace(mount.fs_type) == "ocfs2") == (mount.ocfs2 != null)
+    ])
+    error_message = "storage.block_vol_mounts ocfs2 metadata must be populated only when fs_type is ocfs2."
+  }
+
+  validation {
+    condition = alltrue([
+      for mount in coalesce(var.storage.block_vol_mounts, []) :
+      mount.ocfs2 == null || (
+        trimspace(mount.ocfs2.cluster_name) != ""
+      )
+    ])
+    error_message = "OCFS2 block volume mounts require a non-empty cluster_name"
+  }
 }
 
 variable "ansible" {
@@ -487,7 +519,9 @@ locals {
     "jq",
     "lsof",
     "nano",
+    "ocfs2-tools",
     "python3-pip",
+    "rsync",
     "tcpdump",
     "ufw",
     "unattended-upgrades",
@@ -579,6 +613,8 @@ locals {
   ssh_localforwards_ipv6  = [for forward in local.ssh_localforwards : forward if contains(local.lh_v6, forward.remote_host) && strcontains(forward.remote_host, "[")]
   ssh_localforwards_other = [for forward in local.ssh_localforwards : forward if !contains(local.lh_both, forward.remote_host)]
 
+  instances = var.instances
+
   vm_defaults = {
     user          = "ubuntu"
     password      = ""
@@ -591,7 +627,7 @@ locals {
       memory_in_gbs = 12
     }
     create_reserved_ip = false
-    private_ip = ""
+    private_ip = try(trimspace(local.instances[trimspace(coalesce(var.stack.name, ""))].private_ip), "")
   }
 
 
@@ -603,7 +639,7 @@ locals {
       name = local.mount_block_vols_playbook_name
       vars = [{
         key   = "mountpoints"
-        value = [for mount in local.storage.block_vol_mounts : mount.path]
+        value = [for mount in local.storage.block_vol_mount_mounts : mount.path]
       }]
       run_order = 0
     }
@@ -636,9 +672,26 @@ locals {
   stack       = merge(local.stack_defaults, { for k, v in try(var.stack, {}) : k => v if v != null })
   network     = merge(local.network_defaults, { for k, v in try(var.network, {}) : k => v if v != null })
   ssh         = merge(local.ssh_defaults, { for k, v in try(var.ssh, {}) : k => v if v != null })
-  storage     = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
+  storage_tmp = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
   warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v if v != null })
   cloudflared = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
+
+  storage = merge(local.storage_tmp, {
+    block_vol_mounts = [
+      for mount in coalesce(local.storage_tmp.block_vol_mounts, []) :
+      trimspace(mount.fs_type) == "ocfs2" ? merge(mount, {
+        ocfs2 = merge(mount.ocfs2, {
+          cluster_peers = length(coalesce(try(mount.ocfs2.cluster_peers, null), [])) > 0 ? mount.ocfs2.cluster_peers : [
+            for instance_name, instance in local.instances : {
+              name = instance_name
+              ip   = trimspace(try(instance.private_ip, ""))
+            }
+            if trimspace(try(instance.private_ip, "")) != ""
+          ]
+        })
+      }) : mount
+    ]
+  })
 
 
   pangolin_default_url = "https://app.pangolin.net"

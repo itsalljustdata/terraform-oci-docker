@@ -181,6 +181,16 @@ locals {
       #   defer       = false
       #   runcmd_order = 70
       # }
+      "ocfs2-setup.sh" = {
+        content = templatefile("${path.module}/templates/ocfs2-setup.sh.tftpl", {
+          block_vol_mounts = local.storage.block_vol_mounts
+        })
+        path         = "/usr/local/sbin"
+        permissions  = "0755"
+        defer        = false
+        runcmd_order = -20
+        comment      = "Setup OCFS2 cluster"
+      }
       "gitFetch.sh" = {
         content = templatefile("${path.module}/templates/gitFetch.sh.tftpl", {
           ansible           = local.ansible
@@ -190,7 +200,7 @@ locals {
         path         = "${local.user_home_path}/cloud-init-playbooks"
         owner        = local.user_owner_string
         defer        = true
-        runcmd_order = -1000
+        runcmd_order = -10
         runcmd_user  = local.vm.user
         comment      = "Fetch Git repository (via ansible) for Ansible playbooks"
       }
