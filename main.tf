@@ -84,7 +84,7 @@ locals {
 
   vm_ssh_config_destinations = merge(
     {
-      user_config = pathexpand("~/.ssh/config.d/${local.resource_names.hostname_label}")
+      user_config = pathexpand("~/.ssh/config.d/${local.this_vm_name}")
       output_file = "${path.module}/output/${local.this_vm_name}/ssh-config"
     },
     local.ansible_repo_hostname_safe != "" ? {
