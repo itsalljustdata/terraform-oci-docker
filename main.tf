@@ -402,7 +402,7 @@ locals {
 ## ==========================================
 
 resource "oci_core_vcn" "stack_vcn" {
-  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+  count = local.external_vcn_ocid == "" ? 1 : 0
 
   cidr_blocks    = local.network.vcn_cidr_blocks
   compartment_id = local.compartment_id
@@ -412,7 +412,7 @@ resource "oci_core_vcn" "stack_vcn" {
 }
 
 resource "oci_core_internet_gateway" "internet_gateway" {
-  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+  count = local.external_vcn_ocid == "" ? 1 : 0
 
   compartment_id = local.compartment_id
   vcn_id         = oci_core_vcn.stack_vcn[0].id
@@ -421,7 +421,7 @@ resource "oci_core_internet_gateway" "internet_gateway" {
 }
 
 resource "oci_core_default_route_table" "default_route_table" {
-  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+  count = local.external_vcn_ocid == "" ? 1 : 0
 
   compartment_id             = local.compartment_id
   manage_default_resource_id = oci_core_vcn.stack_vcn[0].default_route_table_id
@@ -446,7 +446,7 @@ resource "oci_core_default_route_table" "default_route_table" {
 }
 
 resource "oci_core_default_dhcp_options" "default_dhcp" {
-  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+  count = local.external_vcn_ocid == "" ? 1 : 0
 
   compartment_id             = local.compartment_id
   manage_default_resource_id = oci_core_vcn.stack_vcn[0].default_dhcp_options_id
@@ -469,7 +469,7 @@ resource "oci_core_default_dhcp_options" "default_dhcp" {
 ## ==========================================
 
 resource "oci_core_default_security_list" "security_list" {
-  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+  count = local.external_vcn_ocid == "" ? 1 : 0
 
   compartment_id             = local.compartment_id
   manage_default_resource_id = oci_core_vcn.stack_vcn[0].default_security_list_id
@@ -585,7 +585,7 @@ resource "oci_core_default_security_list" "security_list" {
 }
 
 resource "oci_core_subnet" "public_subnet" {
-  count = trimspace(coalesce(local.vm.vcn_ocid, "")) == "" ? 1 : 0
+  count = local.external_vcn_ocid == "" ? 1 : 0
 
   cidr_block        = local.network.subnet_cidr_block
   compartment_id    = local.compartment_id
@@ -824,9 +824,9 @@ resource "oci_logging_log" "subnet_access" {
 }
 
 data "oci_core_subnets" "existing_subnets" {
-  count          = trimspace(coalesce(local.vm.vcn_ocid, "")) != "" ? 1 : 0
+  count          = local.external_vcn_ocid != "" ? 1 : 0
   compartment_id = local.compartment_id
-  vcn_id         = trimspace(local.vm.vcn_ocid)
+  vcn_id         = local.external_vcn_ocid
 
   filter {
     name   = "cidr_block"
@@ -835,7 +835,9 @@ data "oci_core_subnets" "existing_subnets" {
 }
 
 locals {
-  public_subnet_id = trimspace(coalesce(local.vm.vcn_ocid, "")) != "" ? try(
+  external_vcn_ocid = local.vm.vcn_ocid != null ? trimspace(local.vm.vcn_ocid) : ""
+
+  public_subnet_id = local.external_vcn_ocid != "" ? try(
     data.oci_core_subnets.existing_subnets[0].subnets[0].id,
     ""
   ) : try(oci_core_subnet.public_subnet[0].id, "")
