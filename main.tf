@@ -669,6 +669,10 @@ resource "oci_core_instance" "compute_instance" {
     source_id               = local.vm.image_ocid
     boot_volume_vpus_per_gb = 10
     # boot_volume_size_in_gbs = 47
+  }  
+  
+  launch_options {
+    is_pv_encryption_in_transit_enabled = true
   }
 
   metadata = {

@@ -573,6 +573,7 @@ locals {
     "git",
     "htop",
     "iotop",
+    "iputils-ping",
     "jq",
     "lsof",
     "nano",
@@ -797,7 +798,12 @@ locals {
           # The playbook opens this port and 22 by default.
           # If we pass 22, then playbook will handle it accordingly.
           value = local.ssh.public_port
-        } 
+        },
+        {
+          key = "subnet_cidr_block"
+          value = local.network.subnet_cidr_block
+        }
+
       ]
       run_order = 10
     },
