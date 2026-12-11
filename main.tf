@@ -4,7 +4,7 @@ terraform {
   required_providers {
     oci = {
       source  = "oracle/oci"
-      version = ">= 9.13.0"
+      version = "9.13.0"
     }
     external = {
       source  = "hashicorp/external"
@@ -173,14 +173,6 @@ locals {
         defer       = [false,true]
         comment     = "bash aliases"
       }
-      # "cloudflare-warp-setup.sh" = {
-      #   content = templatefile("${path.module}/templates/cloudflare-warp-setup.sh.tftpl", {
-      #     enabled      = local.warp.enabled
-      #     tunnel_token = local.warp.tunnel_token
-      #   })
-      #   defer       = false
-      #   runcmd_order = 70
-      # }
       "ocfs2-setup.sh" = {
         content = templatefile("${path.module}/templates/ocfs2-setup.sh.tftpl", {
           block_vol_mounts = local.storage.block_vol_mounts
@@ -667,8 +659,8 @@ resource "oci_core_instance" "compute_instance" {
     for_each = strcontains(local.vm.shape, ".Flex") ? [1] : []
 
     content {
-      ocpus         = local.vm.shape_config.ocpus
-      memory_in_gbs = local.vm.shape_config.memory_in_gbs
+      ocpus         = try(local.vm.shape_config.ocpus, null)
+      memory_in_gbs = try(local.vm.shape_config.memory_in_gbs, null)
     }
   }
 
@@ -676,7 +668,7 @@ resource "oci_core_instance" "compute_instance" {
     source_type             = "image"
     source_id               = local.vm.image_ocid
     boot_volume_vpus_per_gb = 10
-    # boot_volume_size_in_gbs = 50
+    # boot_volume_size_in_gbs = 47
   }
 
   metadata = {

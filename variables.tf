@@ -1,8 +1,61 @@
+variable "instance_name" {
+  type        = string
+  description = "Name of the OCI instance. This is used if the stack name is not specified. It should match the instance name in the 'instances' map."
+  default     = "docker"
+}
+
+variable "defaults" {
+  type = object({
+    instance = object({
+                user = optional(string,"ubuntu")
+                password      = optional(string,"")
+                password_hash = optional(string,"")
+                private_ip = optional(string,"")
+                ssh_public_port = optional(number,22)
+                ssh_aliases = optional(list(string),[])
+                shape         = optional(string)
+                shape_config = optional(object({
+                   ocpus         = number
+                   memory_in_gbs = number
+                }), null)
+              })
+            })
+  default = {
+    instance = {
+      user = "ubuntu"
+      password = ""
+      password_hash = ""
+      private_ip = ""
+      ssh_public_port = 22
+      ssh_aliases = []
+      shape = null
+      shape_config = null
+    }
+  }
+  }
+
+
 variable "instances" {
   type = map(object({
-    private_ip = optional(string)
+    user = optional(string,"ubuntu")
+    password        = optional(string,"")
+    password_hash   = optional(string,"")
+    private_ip      = optional(string,"")
+    ssh_public_port = optional(number,22)
+    ssh_aliases     = optional(list(string),[])
+    shape           = optional(string)
+    shape_config    = optional(object({    
+                          ocpus         = number
+                          memory_in_gbs = number
+                        }), null),
   }))
   description = "Map of instance names to their private IP addresses."
+}
+
+variable "vcn_ocid" {
+  type        = string
+  description = "OCID of the VCN."
+  default     = ""
 }
 
 variable "encode_files_in_cloud_init" {
@@ -262,19 +315,19 @@ variable "storage" {
   validation {
     condition = alltrue([
       for mount in coalesce(var.storage.block_vol_mounts, []) :
-      (trimspace(mount.fs_type) == "ocfs2") == (mount.ocfs2 != null)
+      mount.ocfs2 == null || (
+        mount.ocfs2.cluster_name == null || trimspace(mount.ocfs2.cluster_name) != ""
+      )
     ])
-    error_message = "storage.block_vol_mounts ocfs2 metadata must be populated only when fs_type is ocfs2."
+    error_message = "OCFS2 block volume mounts require a non-empty cluster_name"
   }
 
   validation {
     condition = alltrue([
       for mount in coalesce(var.storage.block_vol_mounts, []) :
-      mount.ocfs2 == null || (
-        trimspace(mount.ocfs2.cluster_name) != ""
-      )
+      trimspace(mount.fs_type) == "ocfs2" || mount.ocfs2 == null
     ])
-    error_message = "OCFS2 block volume mounts require a non-empty cluster_name"
+    error_message = "storage.block_vol_mounts ocfs2 metadata must be null when fs_type is not ocfs2."
   }
 }
 
@@ -319,19 +372,6 @@ variable "ansible" {
     error_message = "ansible.playbooks cannot contain blank or whitespace-only entries."
   }
 }
-variable "warp" {
-  type = object({
-    enabled      = optional(bool)
-    tunnel_token = optional(string)
-  })
-  description = "Optional Warp settings for the VM."
-
-  validation {
-    condition     = !(coalesce(var.warp.enabled, false)) || trimspace(coalesce(var.warp.tunnel_token, "")) != ""
-    error_message = "warp.tunnel_token is required when warp.enabled is true."
-  }
-}
-
 variable "wireguard" {
   type = object({
     enabled = optional(bool)
@@ -407,6 +447,8 @@ variable "pangolin" {
 
 locals {
 
+  defaults = var.defaults
+
   aliases_default = [
     {
       name  = "dc"
@@ -448,7 +490,7 @@ locals {
 
   stack_defaults = {
     prefix            = "darter"
-    name              = ""
+    name              = var.instance_name
     domain_suffix     = "oraclevcn.com"
     vcn_dns_prefix    = "vcn"
     dns_prefix_subnet = "subnet"
@@ -460,13 +502,31 @@ locals {
     ipv6_enabled      = true
   }
 
+  instances = var.instances
+
+  this_instance_lookup = local.instances[trimspace(coalesce(var.instance_name, ""))]
+
+  this_instance = merge (
+                          {
+                            user            = "ubuntu"
+                            password        = ""
+                            password_hash   = ""
+                            private_ip      = ""
+                            ssh_public_port = 22
+                            ssh_aliases     = []
+                            shape           = "VM.Standard.E2.1.Micro"
+                            shape_config    = null
+                          },
+                          local.this_instance_lookup
+                        )
+
   ssh_defaults = {
     public_key_files       = ["~/.ssh/id_ed25519.pub"]
-    public_port            = 22
+    public_port            = try(trimspace(local.this_instance.ssh_public_port), local.defaults.instance.ssh_public_port)
     ssh_allowed_ipv4_cidrs = ["0.0.0.0/0"]
     ssh_allowed_ipv6_cidrs = ["::/0"]
     ssh_log_level          = "INFO"
-    ssh_aliases            = []
+    ssh_aliases            = try(local.this_instance.ssh_aliases, local.defaults.instance.ssh_aliases)
     firewall_command       = "ufw"
     StrictHostKeyChecking  = "accept-new"
   }
@@ -492,10 +552,6 @@ locals {
     # public_key = ""
   }
 
-  warp_defaults = {
-    enabled      = false
-    tunnel_token = ""
-  }
   ansible_defaults = {
     enabled = false
     # deploy_key_path = null
@@ -614,22 +670,18 @@ locals {
   ssh_localforwards_ipv6  = [for forward in local.ssh_localforwards : forward if contains(local.lh_v6, forward.remote_host) && strcontains(forward.remote_host, "[")]
   ssh_localforwards_other = [for forward in local.ssh_localforwards : forward if !contains(local.lh_both, forward.remote_host)]
 
-  instances = var.instances
 
   vm_defaults = {
-    user          = "ubuntu"
-    password      = ""
-    password_hash = ""
-    timezone      = "Australia/Sydney"
-    image_ocid    = ""
-    vcn_ocid      = null
-    shape         = "VM.Standard.A1.Flex"
-    shape_config = {
-      ocpus         = 2
-      memory_in_gbs = 12
-    }
+    user               = try(trimspace(local.this_instance.user), "ubuntu")
+    password           = try(trimspace(local.this_instance.password), "")
+    password_hash      = try(trimspace(local.this_instance.password_hash), "")
+    timezone           = "Australia/Perth"
+    image_ocid         = ""
+    vcn_ocid           = var.vcn_ocid
+    shape              = try(trimspace(local.this_instance.shape), "VM.Standard.E2.1.Micro")
+    shape_config       = try(local.this_instance.shape_config, null)
     create_reserved_ip = false
-    private_ip = try(trimspace(local.instances[trimspace(coalesce(var.stack.name, ""))].private_ip), "")
+    private_ip         = try(trimspace(local.this_instance.private_ip), "")
   }
 
 
@@ -675,7 +727,6 @@ locals {
   network     = merge(local.network_defaults, { for k, v in try(var.network, {}) : k => v if v != null })
   ssh         = merge(local.ssh_defaults, { for k, v in try(var.ssh, {}) : k => v if v != null })
   storage_tmp = merge(local.storage_defaults, { for k, v in try(var.storage, {}) : k => v if v != null })
-  warp        = merge(local.warp_defaults, { for k, v in try(var.warp, {}) : k => v if v != null })
   cloudflared = merge(local.cloudflared_defaults, { for k, v in try(var.cloudflared, {}) : k => v if v != null })
 
   storage = merge(local.storage_tmp, {
@@ -683,6 +734,7 @@ locals {
       for mount in coalesce(local.storage_tmp.block_vol_mounts, []) :
       trimspace(mount.fs_type) == "ocfs2" ? merge(mount, {
         ocfs2 = merge(mount.ocfs2, {
+          cluster_name = trimspace(try(mount.ocfs2.cluster_name, "")) != "" ? mount.ocfs2.cluster_name : local.stack.prefix
           cluster_peers = length(coalesce(try(mount.ocfs2.cluster_peers, null), [])) > 0 ? mount.ocfs2.cluster_peers : [
             for instance_name, instance in local.instances : {
               name = instance_name
@@ -816,7 +868,7 @@ locals {
       vars = [
         { key = "netbird_setup_key", value = local.netbird.setup_key },
         { key = "netbird_extra_args", value = local.netbird.extra_args },
-        { key = "netbird_profile_name", value = local.this_vm_name },
+        { key = "netbird_profile_name", value = local.stack.prefix },
         { key = "netbird_owner", value = local.vm.user }
       ]
       run_order = 100
@@ -833,13 +885,13 @@ locals {
         { key = "pangolin_site_id", value = local.pangolin.site_id },
         { key = "pangolin_site_secret", value = local.pangolin.site_secret },
         { key = "pangolin_dashboard_url", value = local.pangolin.dashboard_url },
-        { key = "pangolin_base_domain", value = local.pangolin.base_domain },
-        { key = "pangolin_admin_email", value = local.pangolin.admin_email },
-        { key = "pangolin_log_level", value = local.pangolin.log_level },
-        { key = "pangolin_cert_resolver", value = local.pangolin.cert_resolver },
-        { key = "pangolin_cors_origin", value = local.pangolin.cors_origin },
-        { key = "pangolin_cors_credentials", value = local.pangolin.cors_credentials },
-        { key = "pangolin_gerbil_start_port", value = local.pangolin.gerbil_start_port },
+        # { key = "pangolin_base_domain", value = local.pangolin.base_domain },
+        # { key = "pangolin_admin_email", value = local.pangolin.admin_email },
+        # { key = "pangolin_log_level", value = local.pangolin.log_level },
+        # { key = "pangolin_cert_resolver", value = local.pangolin.cert_resolver },
+        # { key = "pangolin_cors_origin", value = local.pangolin.cors_origin },
+        # { key = "pangolin_cors_credentials", value = local.pangolin.cors_credentials },
+        # { key = "pangolin_gerbil_start_port", value = local.pangolin.gerbil_start_port },
         { key = "pangolin_deploy_user", value = local.vm.user },
         { key = "theMP", value = try(local.block_mounts[0].path, "") }
       ]

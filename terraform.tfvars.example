@@ -107,9 +107,6 @@ cloudflared = {
   tunnel_token = ""
 }
 
-warp = {
-  enabled = false
-}
 
 
 pangolin = {

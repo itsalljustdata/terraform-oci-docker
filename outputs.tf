@@ -147,3 +147,26 @@ output "ssh_localforwards" {
   description = "All SSH local forwards."
 }
 
+output "vm_defaults" {
+  value       = local.vm_defaults
+  description = "Default VM configurations."
+}
+
+output "ssh_defaults" {
+  value       = local.ssh_defaults
+  description = "Default SSH configurations."
+}
+
+output "instances" {
+  value       = local.instances
+  description = "All instance configurations."
+}
+
+output "selected_instance" {
+  value       = { 
+                "instance_name" = var.instance_name
+                "lookup"        = local.this_instance_lookup
+                "selected"      = local.this_instance
+                }
+  description = "Configuration of the selected instance."
+}

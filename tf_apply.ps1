@@ -60,19 +60,19 @@ $extraLogName=''
 switch ($Action) {
     'preserve' {
         $terraformArguments = $terraformArgsDefault
-        $extraLogName+='.' + $Action
+        $extraLogName+=$Action
     }
     'destroy' {
         $terraformArguments = $terraformArgumentsDestroy
-        $extraLogName+='.' + $Action
+        $extraLogName+=$Action
     }
     'output' {
         $terraformArguments = $terraformArgumentsOutput
-        $extraLogName+='.' + $Action
+        $extraLogName+=$Action
     }
     # 'console' {
     #     $terraformArguments = $terraformArgsConsole
-    #     $extraLogName+='.' + $Action
+    #     $extraLogName+=$Action
     # }
 }
 
@@ -106,35 +106,56 @@ if ($dryRun) {
 # }
 
 
-
-$stdoutFile = "terraform.$workspace.$extraLogName.stdout.log"
-$stderrFile = "terraform.$workspace.$extraLogName.stderr.log"
-
-if ( Test-Path $stdoutFile) {
-    Remove-Item $stdoutFile -Force
+$thisPath = $PSScriptRoot
+$logDir = Join-Path $thisPath 'output' $workspace
+if (-not (Test-Path $logDir)) {
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 }
-if ( Test-Path $stderrFile) {
-    Remove-Item $stderrFile -Force
+$logFilePrefix = [System.IO.Path]::GetFileNameWithoutExtension($MyInvocation.MyCommand.Name)
+
+function Get-LogFileName {
+    param (
+        [string]$type
+    )
+    return Join-Path $logDir ("$logFilePrefix.$extraLogName.$type.log" -replace '\.{2,}', '.')
+}
+
+$file_stdout = Get-LogFileName 'stdout'
+$file_stderr = Get-LogFileName 'stderr'
+
+if ( Test-Path $file_stdout) {
+    Remove-Item $file_stdout -Force
+}
+if ( Test-Path $file_stderr) {
+    Remove-Item $file_stderr -Force
 }
 
 & terraform apply @terraformArguments 2>&1 |
     ForEach-Object {
         if ($_ -is [System.Management.Automation.ErrorRecord]) {
-            $theFile = $stderrFile
+            $theFile = $file_stderr
         } else {
-            $theFile = $stdoutFile
+            $theFile = $file_stdout
         }
         $_ | Tee-Object -FilePath $theFile -Append
     }
 $terraformExit = $LASTEXITCODE
 
+$outputsScript = Join-Path $thisPath 'outputs.ps1'
+
 if ($terraformExit -eq 0 -and $Action -in @('apply', 'preserve', 'output')) {
-    & (Join-Path $PSScriptRoot 'outputs.ps1') $workspace
+    if (Test-Path $outputsScript) {
+        & $outputsScript $workspace
+    }
+    else {
+        Write-Host "[WARNING]" -ForegroundColor Yellow -NoNewline
+        Write-Host " Outputs script not found: $outputsScript"
+    }
     # & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'outputs.ps1')
 }
 
 if ($terraformExit -eq 0 -and $Action -eq 'destroy') {
-    & $hostExecutable -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'tf_apply.ps1') apply
+    & $hostExecutable -NoProfile -ExecutionPolicy Bypass -File "$PSCommandPath" apply
     $terraformExit = $LASTEXITCODE
 }
 exit $terraformExit
