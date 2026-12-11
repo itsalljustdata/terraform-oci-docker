@@ -791,7 +791,13 @@ locals {
     {
       name = "ssh-firewall-ufw.yml"
       vars = [
-        { key = "extra_ssh_port", value = local.ssh.public_port == 22 ? null : local.ssh.public_port }
+        {
+          key = "extra_ssh_port", 
+          # Pass the SSH public port to the playbook
+          # The playbook opens this port and 22 by default.
+          # If we pass 22, then playbook will handle it accordingly.
+          value = local.ssh.public_port
+        } 
       ]
       run_order = 10
     },
