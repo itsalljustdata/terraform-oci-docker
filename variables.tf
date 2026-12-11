@@ -790,8 +790,8 @@ locals {
     },
     {
       name = "ssh-firewall-ufw.yml"
-      vars = local.ssh.public_port == 22 ? [] : [
-        { key = "extra_ssh_port", value = local.ssh.public_port }
+      vars = [
+        { key = "extra_ssh_port", value = local.ssh.public_port == 22 ? null : local.ssh.public_port }
       ]
       run_order = 10
     },
