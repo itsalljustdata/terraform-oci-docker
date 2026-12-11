@@ -1060,10 +1060,10 @@ locals {
   this_vcn_name = "net-${local.stack.vcn_dns_prefix == "net" ? "" : "${local.stack.vcn_dns_prefix}-"}${local.stack.prefix}"
 
   dns = {
-    vcn_label     = "${local.stack.vcn_dns_prefix}${local.stack.prefix}"
-    subnet_label  = "${local.stack.dns_prefix_subnet}${local.stack.prefix}"
+    vcn_label     = "${local.stack_name}"
+    subnet_label  = "internal"
     search_domain = "${local.stack.vcn_dns_prefix}${local.stack.prefix}.${local.stack.domain_suffix}"
-    public_name   = "${local.stack.prefix}.${local.stack.domain_suffix}"
+    public_name   = "${local.stack_name}.${local.stack.domain_suffix}"
   }
 
   ssh_public_keys_content = [

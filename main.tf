@@ -589,6 +589,7 @@ resource "oci_core_subnet" "public_subnet" {
     8,
     0
   ) : null
+  dns_label         = local.dns.subnet_label
 }
 
 data "oci_core_volume" "block_mount_volumes" {
