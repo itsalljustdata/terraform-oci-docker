@@ -25,7 +25,7 @@ stack = {
 
 network = {
   vcn_cidr_blocks   = ["172.16.64.0/21"]
-  subnet_cidr_block = "172.16.70.0/24"
+  subnet_cidr_block = "172.16.71.0/24"
   ipv6_enabled      = true
 }
 
@@ -79,7 +79,7 @@ vm = {
     ocpus         = 2
     memory_in_gbs = 12
   }
-  private_ip = "172.16.70.10"
+  private_ip = "172.16.71.10"
 }
 
 storage = {
