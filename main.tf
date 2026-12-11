@@ -672,7 +672,7 @@ resource "oci_core_instance" "compute_instance" {
   }  
   
   launch_options {
-    network_type                        = "VFIO"
+    network_type                        = "PARAVIRTUALIZED"
     is_pv_encryption_in_transit_enabled = true
   }
 
