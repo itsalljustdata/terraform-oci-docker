@@ -650,7 +650,7 @@ resource "oci_core_instance" "compute_instance" {
     assign_public_ip       = !local.vm.create_reserved_ip
     private_ip             = trimspace(local.vm.private_ip) != "" ? trimspace(local.vm.private_ip) : null
     display_name           = local.resource_names.primary_vnic
-    hostname_label         = null
+    hostname_label         = lower(local.this_vm_name)
     subnet_id              = local.public_subnet_id
     skip_source_dest_check = true
   }
@@ -672,6 +672,7 @@ resource "oci_core_instance" "compute_instance" {
   }  
   
   launch_options {
+    network_type                        = "VFIO"
     is_pv_encryption_in_transit_enabled = true
   }
 

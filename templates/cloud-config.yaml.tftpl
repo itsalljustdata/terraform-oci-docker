@@ -6,14 +6,14 @@
 #   git.is_dirty     = ${git.is_dirty}
 #
 timezone: ${coalesce(vm_timezone, "UTC")}
-#
+{# #
 # SSH configuration
-#
+# #}
 allow_public_ssh_keys: true
 ssh_pwauth: ${vm_password != "" || vm_password_hash != ""}
 ssh_quiet_keygen: true
-# no_ssh_fingerprints: true
-# authkey_hash: sha512
+{# # no_ssh_fingerprints: true
+# authkey_hash: sha512 #}
 %{ if length(vm_ssh_authorized_keys) > 0 ~}
 ssh_authorized_keys:
 %{ for key in vm_ssh_authorized_keys ~}
@@ -25,9 +25,9 @@ ssh_publish_hostkeys:
   enabled: true
 ssh:
   emit_keys_to_console: false
-#
+{# #
 # Block volume mounts (${length(block_vols)}) configuration
-#
+# #}
 %{ if length(block_vols) > 0 ~}
 mounts:
 %{ for mount in block_vols ~}
@@ -38,18 +38,18 @@ mounts:
   # compartment_id : ${mount.compartment_id}
   - ["${mount.device}","${mount.path}","${mount.fs_type}","${join(",", mount.mount_options)}","0","2"]
 %{ endfor ~}
-%{ else ~}
-  # No block volume mounts specified
+{# %{ else ~}
+  # No block volume mounts specified #}
 %{ endif ~}
-#
+{# #
 # Packages
-#
+# #}
 package_update: true
 package_upgrade: true
-%{ if length(packages) == 0 ~}
-# packages:
+%{ if length(packages) > 0 ~}
+{# # packages:
 #   No packages specified
-%{ else ~}
+%{ else ~} #}
 packages:
 %{ for pkg in packages ~}
   - ${pkg}
@@ -62,14 +62,14 @@ snap:
     - ${snap}
 %{ endfor ~}
 %{ endif ~}
-#
+{# #
 # User configuration
-#
+# #}
 disable_root: ${!contains(theUsers, "root")}
-%{ if length(theUsers) == 0 ~}
-# users:
+%{ if length(theUsers) > 0 ~}
+{# # users:
 #   No users specified
-%{ else ~}
+%{ else ~} #}
 users:
 %{ for user in theUsers ~}
   - name: ${user}
@@ -98,14 +98,14 @@ chpasswd:
       password: ${vm_password == "" ? vm_password_hash : vm_password}
 %{ endif ~}
 %{ endfor ~}
-#
+{# #
 # Writing cloud init files
-#
+# #}
 write_files:
 %{ if ansible.enabled ~}
-%{ if length(ansible.playbooks) == 0 ~}
-  # No Ansible playbooks specified
-%{ else ~}
+%{ if length(ansible.playbooks) > 0 ~}
+  {# # No Ansible playbooks specified
+%{ else ~} #}
 %{ for playbook in ansible.playbooks ~}
   - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}/input/${playbook.name}.json
     permissions: '0600'
@@ -121,21 +121,20 @@ write_files:
 %{ endfor ~}
 %{ endif ~}
 %{ endif ~}
-%{ if length(cloud_init_files) == 0 ~}
-#   No cloud init files specified
-%{ else ~}
-%{ if encode_files ~}
+%{ if length(cloud_init_files) > 0 ~}
+{# #   No cloud init files specified
+%{ else ~} #}
+{# %{ if encode_files ~}
   # Encode mode enabled, file content will be base64 encoded
   # to write the actual file content, set encode_files = false
 %{ else ~}
   # To hide file content, set encode_files = true
-%{ endif ~}
+%{ endif ~} #}
 %{ for name, file in cloud_init_files ~}
-%{ if file.comment != null }
+{# %{ if file.comment != null }
     # ${replace(trimspace(file.comment), "\n", "\n    # ")}
-%{ endif ~}
+%{ endif ~} #}
 %{ if length(file.paths) > 1 ~}
-    # Multiple (${length(file.paths)}) paths specified for this file
 %{ endif ~}
 %{ for path in file.paths ~}
   - path: ${path.filepath}
@@ -143,7 +142,7 @@ write_files:
     owner: ${path.owner}
     defer: ${path.defer}
 %{ if encode_files ~}
-    encoding: b64 # ASCII Content Length (bytes): ${length(file.content)}
+    encoding: b64
     content: ${base64encode(file.content)}
 %{ else ~}
     content: |
@@ -160,15 +159,15 @@ runcmd:
 %{ if length(snaps) > 0 ~}
   - snap wait system seed.loaded
 %{ endif ~}
-  # Install yq if not already installed
+  {# # Install yq if not already installed #}
   - set -e; curl --silent --show-error --location --fail "https://github.com/itsalljustdata/ansible-playbooks/raw/refs/heads/main/scripts/install_yq.sh" | bash
 %{ if length(runcmd_files) > 0 ~}
-  # Run runcmd files (runcmd_order < 0)
+  {# # Run runcmd files (runcmd_order < 0) #}
 %{ for name in runcmd_files ~}
 %{ if cloud_init_files[name].runcmd_order < 0 ~}
-%{ if cloud_init_files[name].comment != null ~}
+{# %{ if cloud_init_files[name].comment != null ~}
   # ${replace(trimspace(cloud_init_files[name].comment), "\n", "\n  # ")}
-%{ endif ~}
+%{ endif ~} #}
 %{ if length(cloud_init_files[name].content) > 0 ~}
 %{ if try(cloud_init_files[name].runcmd_user, null) != null ~}
   - runuser -u "${cloud_init_files[name].runcmd_user}"
@@ -181,16 +180,16 @@ runcmd:
   # Skipping runcmd file ${name} as it has no content
 %{ endif ~}
 %{ endif ~}
-  # End of runcmd files (runcmd_order < 0)
+  {# # End of runcmd files (runcmd_order < 0) #}
 %{ endfor ~}
 %{ endif ~}
   - find /etc/update-motd.d/ -type f -delete
   - systemctl daemon-reload
   - find "/home/${vm_user}" \( -type f -o -type d \) -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
 %{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
-  #
+  {# #
   # Ansible playbooks (${length(ansible.playbooks)})
-  #
+  # #}
 %{ if ansible.run_individually ~}
 %{ for i, playbook in ansible.playbooks ~}
   # ${i+1}/${length(ansible.playbooks)} : ${playbook.name}
@@ -202,23 +201,23 @@ runcmd:
     --output "cloud_init"
 %{ endfor ~}
 %{ else ~}
-  # Run all Ansible playbooks together
+  {# # Run all Ansible playbooks together #}
   - runuser -u "${vm_user}"
     -- /bin/bash
     "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
     --output "cloud_init"
 %{ endif ~}
-  #
+  {# #
 %{ else ~}
-  # No Ansible playbooks to run
+  # No Ansible playbooks to run #}
 %{ endif ~}
 %{ if length(runcmd_files) > 0 ~}
-  # Run runcmd files (runcmd_order >= 0)
+  {# # Run runcmd files (runcmd_order >= 0) #}
 %{ for name in runcmd_files ~}
 %{ if cloud_init_files[name].runcmd_order >= 0 ~}
-%{ if cloud_init_files[name].comment != null ~}
+{# %{ if cloud_init_files[name].comment != null ~}
   # ${replace(trimspace(cloud_init_files[name].comment), "\n", "\n  # ")}
-%{ endif ~}
+%{ endif ~} #}
 %{ if length(cloud_init_files[name].content) > 0 ~}
 %{ if try(cloud_init_files[name].runcmd_user, null) != null ~}
   - runuser -u "${cloud_init_files[name].runcmd_user}"
@@ -230,7 +229,7 @@ runcmd:
 %{ endif ~}
 %{ endif ~}
 %{ endfor ~}
-%{ else ~}
-  # No runcmd files to run
+{# %{ else ~}
+  # No runcmd files to run #}
 %{ endif ~}
   - apt-get autoremove -y > /dev/null 2>&1
