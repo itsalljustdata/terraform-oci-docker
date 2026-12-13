@@ -778,7 +778,7 @@ locals {
       name = "prettify-json-folder.yml"
       vars = [
         { key = "json_folder",
-          value = "/home/${local.vm.user}/cloud-init-playbooks"
+          value = "/var/local/cloud-init/ansible"
         },
         { key = "recurse", value = true }
       ]
@@ -848,7 +848,7 @@ locals {
     #     { key = "json_folders",
     #       value = [
     #               # "${local.block_mounts[0].path}/compose",
-    #                "/home/${local.vm.user}/cloud-init-playbooks"
+    #                "/var/local/cloud-init/ansible"
     #               ]
     #     },
     #     { key = "recurse", value = false }

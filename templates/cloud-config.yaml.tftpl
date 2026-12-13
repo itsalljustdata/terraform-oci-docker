@@ -75,7 +75,7 @@ write_files:
 %{ if ansible.enabled ~}
 %{ if length(ansible.playbooks) > 0 ~}
 %{ for playbook in ansible.playbooks ~}
-  - path: /home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}/input/${playbook.name}.json
+  - path: /var/local/cloud-init/ansible/${ansible_repo_name}/input/${playbook.name}.json
     permissions: '0600'
     owner: ${vm_user}:${vm_user}
     defer: true
@@ -136,20 +136,23 @@ runcmd:
   - systemctl daemon-reload
   - find "/home/${vm_user}" \( -type f -o -type d \) -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
 %{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
+  - ln -s -t /var/local/cloud-init/ansible /root/ansible
+  - ln -s -t /var/local/cloud-init/ansible /home/${vm_user}/ansible
+  - chown -R ${vm_user}:${vm_user} /home/${vm_user}/ansible
 %{ if ansible.run_individually ~}
 %{ for i, playbook in ansible.playbooks ~}
   # ${i+1}/${length(ansible.playbooks)} : ${playbook.name}
   - >-
     runuser -u "${vm_user}"
     -- /bin/bash
-    "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
+    "/var/local/cloud-init/ansible/${ansible_repo_name}.sh"
     --restrict "${playbook.name}"
     --output "cloud_init"
 %{ endfor ~} 
 %{ else ~}
   - runuser -u "${vm_user}"
     -- /bin/bash
-    "/home/${vm_user}/cloud-init-playbooks/${ansible_repo_name}.sh"
+    "/var/local/cloud-init/ansible/${ansible_repo_name}.sh"
     --output "cloud_init"
 %{ endif ~}
 %{ endif ~}

@@ -189,7 +189,7 @@ locals {
           ansible_repo_name = local.ansible_repo_name
         })
         permissions  = "0755"
-        path         = "${local.user_home_path}/cloud-init-playbooks"
+        path         = "/var/local/cloud-init/ansible"
         owner        = local.user_owner_string
         defer        = true
         runcmd_order = -10
@@ -203,7 +203,7 @@ locals {
           vm_user           = local.vm.user
         })
         permissions = "0755"
-        path        = "${local.user_home_path}/cloud-init-playbooks"
+        path        = "/var/local/cloud-init/ansible"
         owner       = local.user_owner_string
         defer       = true
         comment     = "Run cloud-init playbooks for ${local.ansible_repo_name}"
@@ -213,7 +213,7 @@ locals {
           ansible           = local.ansible
         })
         permissions = "0644"
-        path        = "${local.user_home_path}/cloud-init-playbooks/${local.ansible_repo_name}"
+        path        = "/var/local/cloud-init/ansible/${local.ansible_repo_name}"
         owner       = local.user_owner_string
         defer       = true
         comment     = "playbooks (in order) as defined for ${local.ansible_repo_name}"

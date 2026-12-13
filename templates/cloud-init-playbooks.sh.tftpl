@@ -1,16 +1,12 @@
+%{if ansible.enabled && length(ansible.playbooks) > 0 ~}
 #!/bin/bash
 set -eu
 set -o pipefail
 
-
-%{if length(ansible.playbooks) == 0 ~}
-  echo "INFO: No Ansible playbooks to run."
-%{ else ~}
-
 restrict=""
 start_with=false
 
-paramDir="/home/${vm_user}/cloud-init-playbooks"
+paramDir="/var/local/cloud-init/ansible"
 cd "$${paramDir}"
 
 base_dir="$${paramDir}/${ansible_repo_name}"
