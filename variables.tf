@@ -785,9 +785,17 @@ locals {
       run_order = 0
     },
     {
+      name = "etc-symlinks.yml"
+      vars = [
+        { key = "mount_point", value = local.block_mounts[0].path },
+        { key = "target_path", value = ["/etc","/home","/root"] }
+      ]
+      run_order = 5
+    },
+    {
       name = "install-oci-cli.yml"
       vars      = []
-      run_order = 5
+      run_order = 10
     },
     {
       name = "ssh-firewall-ufw.yml"
@@ -805,19 +813,12 @@ locals {
         }
 
       ]
-      run_order = 10
+      run_order = 15
     },
     {
       name      = "docker.yml"
       vars      = []
       run_order = 20
-    },
-    {
-      name = "docker-locations.yml"
-      vars = [
-        { key = "mount_point", value = local.block_mounts[0].path }
-      ]
-      run_order = 21
     },
     {
       name      = "zsh.yml"
@@ -1060,9 +1061,9 @@ locals {
   this_vcn_name = "net-${local.stack.vcn_dns_prefix == "net" ? "" : "${local.stack.vcn_dns_prefix}-"}${local.stack.prefix}"
 
   dns = {
-    vcn_label     = "${local.stack_name}"
+    vcn_label     = "${local.stack.prefix}"
     subnet_label  = "internal"
-    search_domain = "${local.stack.vcn_dns_prefix}${local.stack.prefix}.${local.stack.domain_suffix}"
+    search_domain = "${local.stack.prefix}.${local.stack.domain_suffix}"
     public_name   = "${local.stack_name}.${local.stack.domain_suffix}"
   }
 
