@@ -47,18 +47,20 @@ mkdir -p /etc/ocfs2
 peers=("$${ocfs2_peer_specs[@]}")
 node_count=$${#peers[@]}
 
-cat > /etc/ocfs2/cluster.conf <<EOF
+cat > /etc/ocfs2/cluster.conf <<EOF_A
 cluster:
     name = $cluster_name
     heartbeat_mode = local
     node_count = $node_count
-EOF
+EOF_A
+
+cat /etc/ocfs2/cluster.conf
 
 index=0
 for peer in "$${peers[@]}"; do
   peer_name="$${peer%%:*}"
   peer_ip="$${peer#*:}"
-  cat >> /etc/ocfs2/cluster.conf <<EOF
+  cat >> /etc/ocfs2/cluster.conf <<EOF_B
 
 node:
     cluster = $cluster_name
@@ -66,7 +68,7 @@ node:
     ip_port = 7777
     number = $index
     name = $peer_name
-EOF
+EOF_B
   index=$((index + 1))
 done
 
@@ -78,10 +80,10 @@ if [ -f /etc/default/o2cb ]; then
     echo "O2CB_BOOTCLUSTER=$cluster_name" >> /etc/default/o2cb
   fi
 else
-  cat > /etc/default/o2cb <<EOF
+  cat > /etc/default/o2cb <<EOF_C
 O2CB_ENABLED=true
 O2CB_BOOTCLUSTER=$cluster_name
-EOF
+EOF_C
 fi
 
 systemctl daemon-reload
@@ -104,13 +106,35 @@ if [ "$cameOnline" = false ]; then
   exit 1
 fi
 
-theService=$(systemd-escape --path --suffix=automount $${ocfs2_mount_path})
+automountService=$(systemd-escape --path --suffix=automount "$${ocfs2_mount_path}")
+mountService=$(systemd-escape --path --suffix=mount "$${ocfs2_mount_path}")
 
-status=$(systemctl is-active "$${theService}" 2>/dev/null || true)
-echo "$${theService} status=$status"
-if [ "$status" != "active" ]; then
+mountMounted=false
+for attempt in $(seq 1 30); do
   systemctl daemon-reload
-  systemctl restart "$${theService}"
+
+  echo "[INFO] : OCFS2 mount attempt $attempt of 30"
+  systemctl restart "$${mountService}" 2>/dev/null || true
+
+  if findmnt -rn -t ocfs2 "$${ocfs2_mount_path}" >/dev/null 2>&1; then
+    mountMounted=true
+    break
+  fi
+
+  if [ "$attempt" -lt 30 ]; then
+    sleep 10
+  fi
+done
+
+if [ "$mountMounted" = false ]; then
+  echo "[ERROR] : OCFS2 mount $ocfs2_mount_path did not become mounted" >&2
+  systemctl status "$${mountService}" || true
+  exit 1
 fi
-systemctl status "$${theService}" || true
-exit `systemctl is-active --quiet "$${theService}" 2>/dev/null`
+
+systemctl restart "$${automountService}" 2>/dev/null || true
+status=$(systemctl is-active "$${automountService}" 2>/dev/null || true)
+echo "$${automountService} status=$status"
+systemctl status "$${automountService}" || true
+
+exit 0
