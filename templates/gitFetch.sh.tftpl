@@ -1,6 +1,6 @@
 %{ if ansible.enabled ~}
 #!/bin/bash
-set -ex
+set -euox pipefail
 
 thisDir=$(realpath `dirname $${0}`)
 gitFolder="git"

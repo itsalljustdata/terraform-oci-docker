@@ -558,7 +558,7 @@ locals {
     repository = "https://github.com/itsalljustdata/ansible-playbooks.git"
     branch = "main"
     playbooks  = []
-    run_individually = false
+    run_individually = true
     # deploy_key      = null
   }
 
