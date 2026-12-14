@@ -1,6 +1,6 @@
 %{if ansible.enabled && length(ansible.playbooks) > 0 ~}
 #!/bin/bash
-set -euox pipefail
+set -euo pipefail
 
 restrict=""
 start_with=false
