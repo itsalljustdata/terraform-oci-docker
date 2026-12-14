@@ -136,10 +136,10 @@ runcmd:
   - systemctl daemon-reload
   - find "/home/${vm_user}" \( -type f -o -type d \) -not -user ${vm_user} -exec chown ${vm_user}:${vm_user} "{}" +
 %{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
-%{ for target in ['/root/ansible','/home/${vm_user}/ansible'] ~}
+%{ for target in ["/root/ansible","/home/${vm_user}/ansible"] ~}
   - echo "Linking Ansible playbooks to ${target}"
   - ln -sf /var/local/cloud-init/ansible "${target}"
-%{ if target == '/home/${vm_user}/ansible' ~}
+%{ if target == "/home/${vm_user}/ansible" ~}
   - echo "Setting ownership for user Ansible playbooks"
   - chown -R ${vm_user}:${vm_user} "${target}"
 %{ endif ~}
