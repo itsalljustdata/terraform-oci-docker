@@ -81,4 +81,5 @@ Run every configured playbook without `--restrict`. Logs and input files are sto
 - Do not commit `terraform.tfvars`, state files, private keys, password hashes, setup keys, or tunnel tokens.
 - Use OCI compartment-level permissions and least privilege.
 - Restrict public SSH CIDRs whenever possible.
+- The managed OCI security list allows all protocols and ports from the configured IPv4 subnet and, when enabled, the IPv6 subnet. Only use this with trusted subnet hosts; host firewall rules still apply. Externally managed VCNs require their own security rules.
 - Review generated cloud-init before applying when sensitive values are involved.

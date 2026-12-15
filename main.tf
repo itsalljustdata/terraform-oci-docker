@@ -340,6 +340,7 @@ locals {
     encode_files           = var.encode_files_in_cloud_init
     block_vols             = local.block_mounts
     snaps                  = local.snaps
+    local_ipv4_subnet      = local.network.subnet_cidr_block
   })
 
   exclude_files = []
@@ -392,6 +393,14 @@ locals {
 ## ==========================================
 ## 1. CORE NETWORKING LAYER
 ## ==========================================
+
+locals {
+  managed_subnet_ipv6_cidr = local.external_vcn_ocid == "" && local.network.ipv6_enabled ? cidrsubnet(
+    oci_core_vcn.stack_vcn[0].ipv6cidr_blocks[0],
+    8,
+    0
+  ) : null
+}
 
 resource "oci_core_vcn" "stack_vcn" {
   count = local.external_vcn_ocid == "" ? 1 : 0
@@ -481,6 +490,25 @@ resource "oci_core_default_security_list" "security_list" {
       destination_type = "CIDR_BLOCK"
       protocol         = "all"
       stateless        = false
+    }
+  }
+
+  ingress_security_rules {
+    description = "Allow all traffic from the local IPv4 subnet"
+    protocol    = "all"
+    source      = local.network.subnet_cidr_block
+    source_type = "CIDR_BLOCK"
+    stateless   = false
+  }
+
+  dynamic "ingress_security_rules" {
+    for_each = local.network.ipv6_enabled ? [1] : []
+    content {
+      description = "Allow all traffic from the local IPv6 subnet"
+      protocol    = "all"
+      source      = local.managed_subnet_ipv6_cidr
+      source_type = "CIDR_BLOCK"
+      stateless   = false
     }
   }
 
@@ -584,11 +612,7 @@ resource "oci_core_subnet" "public_subnet" {
   vcn_id            = oci_core_vcn.stack_vcn[0].id
   route_table_id    = oci_core_default_route_table.default_route_table[0].id
   security_list_ids = [oci_core_default_security_list.security_list[0].id]
-  ipv6cidr_block    = local.network.ipv6_enabled ? cidrsubnet(
-    oci_core_vcn.stack_vcn[0].ipv6cidr_blocks[0],
-    8,
-    0
-  ) : null
+  ipv6cidr_block    = local.managed_subnet_ipv6_cidr
   dns_label         = local.dns.subnet_label
 }
 

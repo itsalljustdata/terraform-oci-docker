@@ -108,10 +108,14 @@ write_files:
 %{ endfor ~}
 %{ endfor ~}
 %{ endif ~}
-#
-# Run commands
-#
 runcmd:
+%{ for proto in ["tcp", "udp"] ~}
+  - ufw allow 7777/${proto}
+%{ endfor ~}
+%{ for stType in ["verbose", "numbered"] ~}
+  - ufw status ${stType}
+%{ endfor ~}
+  - iptables -I INPUT 1 -s ${local_ipv4_subnet} -p icmp --icmp-type echo-request -j ACCEPT
   - while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 5; done
 %{ if length(snaps) > 0 ~}
   - snap wait system seed.loaded
