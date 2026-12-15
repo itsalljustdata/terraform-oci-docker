@@ -99,8 +99,13 @@ write_files:
     owner: ${path.owner}
     defer: ${path.defer}
 %{ if encode_files ~}
+%{ if length(file.content) >= 2048 ~}
+    encoding: gzip+base64
+    content: ${base64gzip(file.content)}
+%{ else ~}
     encoding: b64
     content: ${base64encode(file.content)}
+%{ endif ~}
 %{ else ~}
     content: |
       ${replace(trimspace(file.content), "\n", "\n      ")}
@@ -121,6 +126,10 @@ runcmd:
   - snap wait system seed.loaded
 %{ endif ~}
   - set -e; curl --silent --show-error --location --fail "https://github.com/itsalljustdata/ansible-playbooks/raw/refs/heads/main/scripts/install_yq.sh" | bash
+%{ if ansible.enabled && length(ansible.playbooks) > 0 ~}
+  - setfacl -R -P -m u:${vm_user}:rwX "/var/local/cloud-init/ansible"
+  - find "/var/local/cloud-init/ansible" -type d -exec setfacl -m d:u:${vm_user}:rwx "{}" +
+%{ endif ~}
 %{ if length(runcmd_files) > 0 ~}
 %{ for name in runcmd_files ~}
 %{ if cloud_init_files[name].runcmd_order < 0 ~}

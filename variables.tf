@@ -565,6 +565,7 @@ locals {
   packages_wg = local.wireguard.enabled ? ["wireguard-tools", "iptables"] : []
 
   packages_defaults = [
+    "acl",
     "ansible-core",
     "apt-listchanges",
     "curl",
@@ -686,7 +687,7 @@ locals {
   }
 
 
-  mount_block_vols_playbook_name = var.mount_block_vols_playbook_name != "" ? trimspace(var.mount_block_vols_playbook_name) : ""
+  mount_block_vols_playbook_name = "" #var.mount_block_vols_playbook_name != "" ? trimspace(var.mount_block_vols_playbook_name) : ""
   ssh_config_playbook_name       = var.ssh_config_playbook_name != "" ? trimspace(var.ssh_config_playbook_name) : ""
   ansible_block_vol_playbook = (
     local.ansible_tmp.repository != null && length(local.storage.block_vol_mounts) > 0 && local.mount_block_vols_playbook_name != ""
