@@ -132,15 +132,13 @@ for attempt in $(seq 1 $${maxAttempts}); do
     break
   fi
 
-  if [ "$attempt" -lt $${maxAttempts} ]; then
-    sleep 10
+  if [ "$attempt" -eq $${maxAttempts} ]; then
+    echo "[ERROR] : OCFS2 mount $${ocfs2_mount_path} did not become mounted" >&2
+    systemctl status "$${mountService}" || true
+    exit 1
   fi
+  
+  sleep 10
 done
-
-if [ "$mountMounted" = false ]; then
-  echo "[ERROR] : OCFS2 mount $${ocfs2_mount_path} did not become mounted" >&2
-  systemctl status "$${mountService}" || true
-  exit 1
-fi
 
 exit 0
