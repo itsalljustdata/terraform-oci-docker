@@ -49,9 +49,9 @@ node_count=$${#peers[@]}
 
 cat > /etc/ocfs2/cluster.conf <<EOF_A
 cluster:
-    name = $cluster_name
+    name = $${cluster_name}
     heartbeat_mode = local
-    node_count = $node_count
+    node_count = $${node_count}
 EOF_A
 
 cat /etc/ocfs2/cluster.conf
@@ -63,11 +63,11 @@ for peer in "$${peers[@]}"; do
   cat >> /etc/ocfs2/cluster.conf <<EOF_B
 
 node:
-    cluster = $cluster_name
-    ip_address = $peer_ip
+    cluster = $${cluster_name}
+    ip_address = $${peer_ip}
     ip_port = 7777
-    number = $index
-    name = $peer_name
+    number = $${index}
+    name = $${peer_name}
 EOF_B
   index=$((index + 1))
 done
@@ -75,14 +75,14 @@ done
 if [ -f /etc/default/o2cb ]; then
   sed -i 's/^O2CB_ENABLED=.*/O2CB_ENABLED=true/' /etc/default/o2cb
   if grep -q '^O2CB_BOOTCLUSTER=' /etc/default/o2cb; then
-    sed -i "s/^O2CB_BOOTCLUSTER=.*/O2CB_BOOTCLUSTER=$cluster_name/" /etc/default/o2cb
+    sed -i "s/^O2CB_BOOTCLUSTER=.*/O2CB_BOOTCLUSTER=$${cluster_name}/" /etc/default/o2cb
   else
-    echo "O2CB_BOOTCLUSTER=$cluster_name" >> /etc/default/o2cb
+    echo "O2CB_BOOTCLUSTER=$${cluster_name}" >> /etc/default/o2cb
   fi
 else
   cat > /etc/default/o2cb <<EOF_C
 O2CB_ENABLED=true
-O2CB_BOOTCLUSTER=$cluster_name
+O2CB_BOOTCLUSTER=$${cluster_name}
 EOF_C
 fi
 
@@ -90,11 +90,16 @@ systemctl daemon-reload
 systemctl enable o2cb
 systemctl restart o2cb
 
+if findmnt -rn -t ocfs2 "$${ocfs2_mount_path}" >/dev/null 2>&1; then
+  echo "[INFO] : OCFS2 mount $${ocfs2_mount_path} is already mounted"
+  exit 0
+fi
+
 cameOnline=false
 for attempt in $(seq 1 30); do
-  if o2cb cluster-status "$cluster_name" >/dev/null 2>&1; then
-    echo "[INFO] : OCFS2 cluster $cluster_name is online"
-    echo "[INFO] : OCFS2 mount path $ocfs2_mount_path"
+  if o2cb cluster-status "$${cluster_name}" >/dev/null 2>&1; then
+    echo "[INFO] : OCFS2 cluster $${cluster_name} is online"
+    echo "[INFO] : OCFS2 mount path $${ocfs2_mount_path}"
     cameOnline=true
     break
   fi
@@ -102,12 +107,17 @@ for attempt in $(seq 1 30); do
 done
 
 if [ "$cameOnline" = false ]; then
-  echo "[ERROR] : OCFS2 cluster $cluster_name did not become online" >&2
+  echo "[ERROR] : OCFS2 cluster $${cluster_name} did not become online" >&2
   exit 1
 fi
 
 automountService=$(systemd-escape --path --suffix=automount "$${ocfs2_mount_path}")
 mountService=$(systemd-escape --path --suffix=mount "$${ocfs2_mount_path}")
+
+if findmnt -rn -t ocfs2 "$${ocfs2_mount_path}" >/dev/null 2>&1; then
+  echo "[INFO] : OCFS2 mount $${ocfs2_mount_path} is already mounted"
+  exit 0
+fi
 
 mountMounted=false
 for attempt in $(seq 1 30); do
@@ -127,14 +137,9 @@ for attempt in $(seq 1 30); do
 done
 
 if [ "$mountMounted" = false ]; then
-  echo "[ERROR] : OCFS2 mount $ocfs2_mount_path did not become mounted" >&2
+  echo "[ERROR] : OCFS2 mount $${ocfs2_mount_path} did not become mounted" >&2
   systemctl status "$${mountService}" || true
   exit 1
 fi
-
-systemctl restart "$${automountService}" 2>/dev/null || true
-status=$(systemctl is-active "$${automountService}" 2>/dev/null || true)
-echo "$${automountService} status=$status"
-systemctl status "$${automountService}" || true
 
 exit 0
