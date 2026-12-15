@@ -166,10 +166,8 @@ function run_playbook {
 for i in "$${!playbooks[@]}"; do
   playbook_name="$${playbooks[$i]}"
   playbook_index=$(padded "$((i + 1))")
-  run_playbook "$${playbook_name}" "$${playbook_index}" \
-    2> >(tee -a "$${mainLogErr}" >&2) \
-    | tee -a "$${mainLog}"
-done
+  run_playbook "$${playbook_name}" "$${playbook_index}"
+done 2> >(tee -a "$${mainLogErr}" >&2) | tee -a "$${mainLog}"
 
 sedRemoveList=(
   '^\[WARNING\]: No inventory was parsed',
