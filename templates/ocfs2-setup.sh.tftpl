@@ -47,6 +47,29 @@ mkdir -p /etc/ocfs2
 peers=("$${ocfs2_peer_specs[@]}")
 node_count=$${#peers[@]}
 
+thisHost="$(hostname)"
+
+for peer in "$${peers[@]}"; do
+  peer_name="$${peer%%:*}"
+  peer_ip="$${peer#*:}"
+
+  if [ "$${peer_name}" = "$${thisHost}" ]; then
+    continue
+  fi
+
+  if ! awk -v ip="$${peer_ip}" -v name="$${peer_name}" '
+    $1 == ip {
+      for (i = 2; i <= NF && $i !~ /^#/; i++) {
+        if ($i == name) found = 1
+      }
+    }
+    END { exit !found }
+  ' /etc/hosts; then
+    printf '%s\t%s\n' "$${peer_ip}" "$${peer_name}" | tee -a /etc/hosts
+  fi
+done
+
+
 cat > /etc/ocfs2/cluster.conf <<EOF_A
 cluster:
     name = $${cluster_name}
@@ -137,7 +160,7 @@ for attempt in $(seq 1 $${maxAttempts}); do
     systemctl status "$${mountService}" || true
     exit 1
   fi
-  
+
   sleep 10
 done
 
