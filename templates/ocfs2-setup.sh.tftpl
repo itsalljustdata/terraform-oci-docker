@@ -120,10 +120,11 @@ if findmnt -rn -t ocfs2 "$${ocfs2_mount_path}" >/dev/null 2>&1; then
 fi
 
 mountMounted=false
-for attempt in $(seq 1 30); do
+maxAttempts=15
+for attempt in $(seq 1 $${maxAttempts}); do
   systemctl daemon-reload
 
-  echo "[INFO] : OCFS2 mount attempt $attempt of 30"
+  echo "[INFO] : OCFS2 mount attempt $attempt of $${maxAttempts}"
   systemctl restart "$${mountService}" 2>/dev/null || true
 
   if findmnt -rn -t ocfs2 "$${ocfs2_mount_path}" >/dev/null 2>&1; then
@@ -131,7 +132,7 @@ for attempt in $(seq 1 30); do
     break
   fi
 
-  if [ "$attempt" -lt 30 ]; then
+  if [ "$attempt" -lt $${maxAttempts} ]; then
     sleep 10
   fi
 done
